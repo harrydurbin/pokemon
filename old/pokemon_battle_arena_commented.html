@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<!-- declares html5 document type so browsers render in modern standards mode -->
+<html lang="en">
+<head>
+  <!-- sets utf-8 character encoding for proper text rendering -->
+  <meta charset="UTF-8" />
+  <!-- configures responsive scaling on mobile and desktop viewports -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- browser tab title -->
+  <title>POKEMON 1v1 ARENA</title>
+
+  <!-- loads tailwind css utility classes from cdn for rapid responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- preconnects to google fonts servers to speed up font downloads -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- loads inter (clean ui body font) and chakra petch (angular arcade display font) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* custom css variables defining the core dark slate theme palette */
+    :root {
+      --bg-deep: #0b1120;
+      --bg-card: #131c31;
+      --bg-card-hover: #1a2642;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+    }
+
+    /* enforces border-box sizing so padding and borders never expand element width unexpectedly */
+    * {
+      box-sizing: border-box;
+    }
+
+    /* base page styling: dark background, light text, full viewport height, no horizontal overflow */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* utility class for arcade-style headers, numbers, and titles */
+    .font-arcade {
+      font-family: 'Chakra Petch', 'Inter', sans-serif;
+    }
+
+    /* keeps low-res pixel sprites sharp instead of blurry when scaled up */
+    .poke-sprite {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* layered radial + linear gradients creating the illuminated battle stadium backdrop */
+    .stadium-bg {
+      background:
+        radial-gradient(ellipse at 72% 28%, rgba(56, 189, 248, 0.18) 0%, transparent 52%),
+        radial-gradient(ellipse at 25% 78%, rgba(99, 102, 241, 0.2) 0%, transparent 55%),
+        linear-gradient(180deg, #0f172a 0%, #172554 45%, #0f172a 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* subtle 32px tactical grid overlay inside the battle arena */
+    .stadium-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+    }
+
+    /* oval ground pedestals beneath the player and opponent sprites */
+    .battle-platform {
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(148, 163, 184, 0.32) 0%, rgba(51, 65, 85, 0.45) 55%, rgba(15, 23, 42, 0.1) 100%);
+      border: 2px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45), inset 0 2px 8px rgba(255, 255, 255, 0.12);
+    }
+
+    /* gentle vertical floating loop for opponent sprite */
+    @keyframes idleBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    /* gentle vertical floating loop for player sprite (scalex(-1) flips front sprite to face right) */
+    @keyframes idleBobFlip {
+      0%, 100% { transform: scaleX(-1) translateY(0px); }
+      50% { transform: scaleX(-1) translateY(-6px); }
+    }
+
+    .anim-idle-player {
+      animation: idleBobFlip 2.2s ease-in-out infinite;
+    }
+
+    .anim-idle-enemy {
+      animation: idleBob 2.4s ease-in-out infinite;
+    }
+
+    /* forward dash animation when player launches an attack */
+    @keyframes lungePlayer {
+      0% { transform: scaleX(-1) translate(0, 0); }
+      40% { transform: scaleX(-1) translate(-34px, -22px) scale(1.08); }
+      100% { transform: scaleX(-1) translate(0, 0); }
+    }
+
+    /* forward dash animation when cpu opponent launches an attack */
+    @keyframes lungeEnemy {
+      0% { transform: translate(0, 0); }
+      40% { transform: translate(-34px, 22px) scale(1.08); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .anim-lunge-player {
+      animation: lungePlayer 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .anim-lunge-enemy {
+      animation: lungeEnemy 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* horizontal shake + white flash when opponent takes damage */
+    @keyframes hitShake {
+      0%, 100% { transform: translateX(0); filter: brightness(1); }
+      15% { transform: translateX(-8px); filter: brightness(2.4) saturate(0.2); }
+      30% { transform: translateX(8px); filter: brightness(1); }
+      45% { transform: translateX(-6px); filter: brightness(2.2) saturate(0.2); }
+      60% { transform: translateX(6px); filter: brightness(1); }
+      75% { transform: translateX(-3px); }
+    }
+
+    /* horizontal shake + white flash when player takes damage (keeps sprite flipped) */
+    @keyframes hitShakeFlip {
+      0%, 100% { transform: scaleX(-1) translateX(0); filter: brightness(1); }
+      15% { transform: scaleX(-1) translateX(-8px); filter: brightness(2.4) saturate(0.2); }
+      30% { transform: scaleX(-1) translateX(8px); filter: brightness(1); }
+      45% { transform: scaleX(-1) translateX(-6px); filter: brightness(2.2) saturate(0.2); }
+      60% { transform: scaleX(-1) translateX(6px); filter: brightness(1); }
+      75% { transform: scaleX(-1) translateX(-3px); }
+    }
+
+    .anim-hit-enemy {
+      animation: hitShake 0.45s ease-in-out forwards;
+    }
+
+    .anim-hit-player {
+      animation: hitShakeFlip 0.45s ease-in-out forwards;
+    }
+
+    /* downward sink and fade-out when opponent faints */
+    @keyframes faintDrop {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(55px) scale(0.85); opacity: 0; }
+    }
+
+    /* downward sink and fade-out when player faints */
+    @keyframes faintDropFlip {
+      0% { transform: scaleX(-1) translateY(0) scale(1); opacity: 1; }
+      100% { transform: scaleX(-1) translateY(55px) scale(0.85); opacity: 0; }
+    }
+
+    .anim-faint-enemy {
+      animation: faintDrop 0.65s ease-in forwards;
+    }
+
+    .anim-faint-player {
+      animation: faintDropFlip 0.65s ease-in forwards;
+    }
+
+    /* upward pop-and-fade animation for floating damage/heal numbers */
+    @keyframes floatDamage {
+      0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+      18% { transform: translate(-50%, -14px) scale(1.12); opacity: 1; }
+      75% { transform: translate(-50%, -36px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -52px) scale(0.95); opacity: 0; }
+    }
+
+    .damage-floater {
+      position: absolute;
+      left: 50%;
+      top: 12%;
+      pointer-events: none;
+      z-index: 30;
+      animation: floatDamage 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+    }
+
+    /* pulsing highlight border indicating which fighter slot is currently active for selection */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+    }
+
+    .active-slot-ring {
+      animation: pulseGlow 2s infinite;
+    }
+
+    /* custom dark scrollbar styling for battle log and scrollable containers */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.75);
+    }
+
+    /* smooth animated width and color transitions on health bars */
+    .hp-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- floating notification container anchored to bottom-right corner -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- sticky top header bar with branding, data status badges, level toggle, audio toggle, and csv uploaders -->
+  <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- left side: inline svg pokeball icon, game title, and live dataset status pills -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-red-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-900/40 shrink-0">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h6m6 0h6" />
+            <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-arcade text-lg sm:text-xl font-bold tracking-wider text-white leading-none">
+            POKEMON <span class="text-sky-400">1v1</span> ARENA
+          </h1>
+          <!-- badges showing how many pokemon and moves are currently loaded in memory -->
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <span id="roster-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              51 Pokemon
+            </span>
+            <span id="moves-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+              Built-in Moves
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- right side: battle level selector, web audio sfx toggle, and csv file upload buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- switches battle stat scaling between level 50 and level 100 -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800" title="Battle Level">
+          <button id="btn-lv50" onclick="setBattleLevel(50)" class="px-2.5 py-1 text-xs font-bold rounded-lg transition bg-sky-500 text-slate-950 shadow cursor-pointer">
+            Lv. 50
+          </button>
+          <button id="btn-lv100" onclick="setBattleLevel(100)" class="px-2.5 py-1 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white cursor-pointer">
+            Lv. 100
+          </button>
+        </div>
+
+        <!-- toggles procedural web audio sound effects on or off -->
+        <button id="btn-sound" onclick="toggleSound()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer" title="Toggle Retro SFX">
+          <span id="sound-icon" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ON</span>
+          <span class="hidden sm:inline" id="sound-label">SFX</span>
+        </button>
+
+        <!-- hidden file input triggered by clicking the "upload pokemon csv" label -->
+        <label for="csv-upload" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-semibold text-indigo-200 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+          </svg>
+          <span>Upload Pokemon CSV</span>
+        </label>
+        <input id="csv-upload" type="file" accept=".csv,text/csv" class="hidden" onchange="handleCSVUpload(event)" />
+
+        <!-- hidden file input triggered by clicking the "upload moves csv" label -->
+        <label for="moves-upload" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-semibold text-amber-200 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+          </svg>
+          <span>Upload Moves CSV</span>
+        </label>
+        <input id="moves-upload" type="file" accept=".csv,text/csv" class="hidden" onchange="handleMovesCSVUpload(event)" />
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== view 1: fighter selection & pre-battle odds screen ==================== -->
+  <main id="selection-screen" class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- dual fighter preview panel + monte carlo win probability bar -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-11 gap-4 items-stretch">
+
+        <!-- player 1 slot: clicking sets selectingTarget = 'player' -->
+        <div id="slot-player" onclick="setSelectingTarget('player')" class="lg:col-span-4 rounded-2xl bg-slate-950/70 border-2 border-sky-400 p-4 cursor-pointer transition relative overflow-hidden active-slot-ring">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              Player 1 (You)
+            </span>
+            <span id="tag-selecting-player" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
+              Selecting
+            </span>
+          </div>
+          <!-- populated dynamically by renderPreviewCard() with sprite, stats, and 4 assigned moves -->
+          <div id="preview-player"></div>
+        </div>
+
+        <!-- center vs badge, start battle trigger, random matchup button, and move reroll -->
+        <div class="lg:col-span-3 flex flex-col items-center justify-center gap-2.5 py-2">
+          <div class="font-arcade text-3xl sm:text-4xl font-black italic tracking-widest bg-gradient-to-r from-sky-400 via-white to-rose-400 bg-clip-text text-transparent select-none">
+            VS
+          </div>
+          <button onclick="startBattle()" class="w-full max-w-xs py-3 px-5 rounded-xl font-arcade text-base font-bold tracking-wide uppercase bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-900/40 active:scale-[0.98] transition cursor-pointer">
+            Start Battle
+          </button>
+          <button onclick="randomizeMatchup()" class="w-full max-w-xs py-2 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-[0.98] transition cursor-pointer">
+            Random Matchup
+          </button>
+          <button onclick="rerollBothMovesets()" class="w-full max-w-xs py-2 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-950 hover:bg-slate-800 text-amber-300 border border-amber-500/30 active:scale-[0.98] transition cursor-pointer">
+            Reroll Movesets
+          </button>
+        </div>
+
+        <!-- cpu opponent slot: clicking sets selectingTarget = 'enemy' -->
+        <div id="slot-enemy" onclick="setSelectingTarget('enemy')" class="lg:col-span-4 rounded-2xl bg-slate-950/70 border-2 border-slate-800 hover:border-rose-500/60 p-4 cursor-pointer transition relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+              CPU Opponent
+            </span>
+            <span id="tag-selecting-enemy" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              Selecting
+            </span>
+          </div>
+          <!-- populated dynamically by renderPreviewCard() -->
+          <div id="preview-enemy"></div>
+        </div>
+
+      </div>
+
+      <!-- pre-battle monte carlo win probability panel -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
+              Pre-Battle Win Probability
+            </span>
+            <span id="pre-odds-meta" class="text-[11px] font-mono text-slate-400">
+              (1,000 simulated battles)
+            </span>
+          </div>
+          <button onclick="updatePreBattleOdds(2000)" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 transition cursor-pointer">
+            Run 2,000 Sims
+          </button>
+        </div>
+
+        <!-- numeric percentage labels above the split bar -->
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+          <span id="pre-p1-label" class="text-sky-400">Charizard: 50.0%</span>
+          <span id="pre-turns-label" class="text-[11px] font-mono text-slate-400">Avg 0.0 turns</span>
+          <span id="pre-p2-label" class="text-rose-400">Garchomp: 50.0%</span>
+        </div>
+
+        <!-- dual-colored probability bar: sky blue (player 1) vs rose red (cpu) -->
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden flex border border-slate-700">
+          <div id="pre-p1-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 50%"></div>
+          <div id="pre-p2-bar" class="h-full bg-rose-500 transition-all duration-300" style="width: 50%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- search and filter controls for narrowing down the pokemon roster -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <!-- text search input -->
+      <div class="relative flex-1 min-w-[200px]">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+        <input id="filter-search" type="text" placeholder="Search Pokemon by name..." oninput="renderRosterGrid()" class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+      </div>
+
+      <!-- elemental type dropdown -->
+      <select id="filter-type" onchange="renderRosterGrid()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-slate-200 cursor-pointer">
+        <option value="">All Types</option>
+      </select>
+
+      <!-- generation dropdown -->
+      <select id="filter-gen" onchange="renderRosterGrid()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-slate-200 cursor-pointer">
+        <option value="">All Generations</option>
+      </select>
+
+      <!-- toggle for legendary and mythical pokemon -->
+      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 cursor-pointer select-none">
+        <input id="filter-legendary" type="checkbox" checked onchange="renderRosterGrid()" class="w-4 h-4 rounded accent-sky-500 cursor-pointer" />
+        <span>Include Legendaries</span>
+      </label>
+
+      <!-- displays how many pokemon match the active filters -->
+      <div id="filter-count" class="text-xs font-semibold text-slate-400 ml-auto">
+        Showing 51 Pokemon
+      </div>
+    </section>
+
+    <!-- responsive grid of selectable pokemon cards -->
+    <section>
+      <div id="roster-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- ==================== view 2: active 1v1 battle arena screen ==================== -->
+  <main id="battle-screen" class="hidden max-w-6xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- top control strip: return to roster, current turn counter, restart match -->
+    <div class="flex items-center justify-between gap-2">
+      <button onclick="exitToSelection()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 transition cursor-pointer">
+        &lt;- Back to Roster
+      </button>
+      <div id="turn-indicator" class="font-arcade text-sm font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-sky-300">
+        Turn 1
+      </div>
+      <button onclick="rematch()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 transition cursor-pointer">
+        Restart
+      </button>
+    </div>
+
+    <!-- live in-battle win probability tracker + turn-by-turn sparkline -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <!-- left 8 columns: live win percentage readout & split progress bar -->
+        <div class="md:col-span-8">
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span id="live-p1-prob" class="text-sky-400">Player Win Odds: 50.0%</span>
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Live Monte Carlo Odds (600 Sims)</span>
+            <span id="live-p2-prob" class="text-rose-400">CPU Win Odds: 50.0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden flex border border-slate-700">
+            <div id="live-p1-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 50%"></div>
+            <div id="live-p2-bar" class="h-full bg-rose-500 transition-all duration-300" style="width: 50%"></div>
+          </div>
+        </div>
+        <!-- right 4 columns: inline svg sparkline graphing win probability over turns -->
+        <div class="md:col-span-4 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Odds Trend</span>
+          <svg id="odds-sparkline" viewBox="0 0 180 38" class="w-full h-9 overflow-visible"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- main stadium canvas with opponent (top-right) and player (bottom-left) -->
+    <section class="stadium-bg rounded-3xl border border-slate-700/70 shadow-2xl p-4 sm:p-6 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between relative">
+      <div class="stadium-grid"></div>
+
+      <!-- top row: opponent hud card on left, opponent sprite on right -->
+      <div class="relative z-10 grid grid-cols-12 items-start gap-2">
+        <div class="col-span-7 sm:col-span-5 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3 sm:p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="hud-enemy-name" class="font-arcade font-bold text-sm sm:text-base text-white truncate">Mewtwo</h2>
+            <span id="hud-enemy-lv" class="text-xs font-bold text-slate-400 shrink-0">Lv.50</span>
+          </div>
+          <div id="hud-enemy-types" class="flex flex-wrap gap-1 mt-1"></div>
+          <div class="mt-2.5">
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-enemy-hp-bar" class="hp-fill h-full bg-emerald-500 rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div id="hud-enemy-stages" class="flex flex-wrap gap-1"></div>
+              <span id="hud-enemy-hp-text" class="text-xs font-mono font-bold text-slate-300 ml-auto">181 / 181</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- opponent sprite + floating damage anchor + platform -->
+        <div class="col-span-5 sm:col-span-7 flex flex-col items-center justify-center relative pt-2 sm:pt-4">
+          <div id="enemy-float-anchor" class="relative flex items-center justify-center">
+            <img id="battle-enemy-sprite" src="" alt="Opponent" class="poke-sprite w-28 h-28 sm:w-40 sm:h-40 object-contain anim-idle-enemy relative z-10" />
+          </div>
+          <div class="battle-platform w-36 sm:w-52 h-8 sm:h-10 -mt-6 sm:-mt-8"></div>
+        </div>
+      </div>
+
+      <!-- bottom row: player sprite on left, player hud card on right -->
+      <div class="relative z-10 grid grid-cols-12 items-end gap-2 mt-4">
+        <div class="col-span-5 sm:col-span-7 flex flex-col items-center justify-center relative">
+          <div id="player-float-anchor" class="relative flex items-center justify-center">
+            <img id="battle-player-sprite" src="" alt="Player" class="poke-sprite w-32 h-32 sm:w-44 sm:h-44 object-contain anim-idle-player relative z-10" />
+          </div>
+          <div class="battle-platform w-40 sm:w-56 h-9 sm:h-11 -mt-7 sm:-mt-9"></div>
+        </div>
+
+        <div class="col-span-7 sm:col-span-5 bg-slate-950/85 backdrop-blur-md border border-sky-500/40 rounded-2xl p-3 sm:p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="hud-player-name" class="font-arcade font-bold text-sm sm:text-base text-white truncate">Charizard</h2>
+            <span id="hud-player-lv" class="text-xs font-bold text-sky-400 shrink-0">Lv.50</span>
+          </div>
+          <div id="hud-player-types" class="flex flex-wrap gap-1 mt-1"></div>
+          <div class="mt-2.5">
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-player-hp-bar" class="hp-fill h-full bg-emerald-500 rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div id="hud-player-stages" class="flex flex-wrap gap-1"></div>
+              <span id="hud-player-hp-text" class="text-xs font-mono font-bold text-slate-300 ml-auto">153 / 153</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- post-battle modal overlay shown when either fighter reaches 0 hp -->
+      <div id="battle-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md rounded-3xl flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl space-y-4">
+          <div id="overlay-badge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest">
+            VICTORY
+          </div>
+          <h3 id="overlay-title" class="font-arcade text-2xl sm:text-3xl font-black text-white">
+            Charizard Wins
+          </h3>
+          <p id="overlay-odds-note" class="text-xs font-semibold text-slate-300"></p>
+          <div class="flex items-center justify-center gap-6 py-1">
+            <div class="flex flex-col items-center">
+              <img id="overlay-player-img" src="" class="poke-sprite w-20 h-20 object-contain" />
+              <span id="overlay-player-name" class="text-xs font-bold text-sky-300 mt-1"></span>
+            </div>
+            <span class="font-arcade text-lg font-bold text-slate-500">VS</span>
+            <div class="flex flex-col items-center">
+              <img id="overlay-enemy-img" src="" class="poke-sprite w-20 h-20 object-contain" />
+              <span id="overlay-enemy-name" class="text-xs font-bold text-rose-300 mt-1"></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Turns</div>
+              <div id="stat-turns" class="font-arcade text-lg font-bold text-white">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Your Damage</div>
+              <div id="stat-total-dmg" class="font-arcade text-lg font-bold text-sky-400">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Max Hit</div>
+              <div id="stat-max-hit" class="font-arcade text-lg font-bold text-amber-400">0</div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button onclick="rematch()" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+              Rematch
+            </button>
+            <button onclick="randomNewBattle()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition cursor-pointer">
+              Random Match
+            </button>
+            <button onclick="exitToSelection()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition cursor-pointer">
+              Roster
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- bottom control panel: 4 move buttons on left, scrollable battle event feed on right -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Choose Your Move</span>
+          <span id="action-status" class="text-xs font-semibold text-sky-400">Your turn</span>
+        </div>
+        <div id="moves-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Battle Log</span>
+          <span class="text-[11px] text-slate-500">Live Feed</span>
+        </div>
+        <div id="battle-log" class="flex-1 h-44 lg:h-48 overflow-y-auto space-y-1.5 pr-1 text-xs sm:text-sm font-medium"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. embedded data: 18x18 type chart & 51-pokemon default roster
+    // =========================================================================
+
+    // maps each attacking type to the defending types it hits for 2x, 0.5x, or 0x damage
+    const TYPE_CHART = {
+      normal:   { "2x": [], "0.5x": ["rock", "steel"], "0x": ["ghost"] },
+      fighting: { "2x": ["normal", "rock", "steel", "ice", "dark"], "0.5x": ["flying", "poison", "bug", "psychic", "fairy"], "0x": ["ghost"] },
+      flying:   { "2x": ["fighting", "bug", "grass"], "0.5x": ["rock", "steel", "electric"], "0x": [] },
+      poison:   { "2x": ["grass", "fairy"], "0.5x": ["poison", "ground", "rock", "ghost"], "0x": ["steel"] },
+      ground:   { "2x": ["poison", "rock", "steel", "fire", "electric"], "0.5x": ["bug", "grass"], "0x": ["flying"] },
+      rock:     { "2x": ["flying", "bug", "fire", "ice"], "0.5x": ["fighting", "ground", "steel"], "0x": [] },
+      bug:      { "2x": ["grass", "psychic", "dark"], "0.5x": ["fighting", "flying", "poison", "ghost", "steel", "fire", "fairy"], "0x": [] },
+      ghost:    { "2x": ["ghost", "psychic"], "0.5x": ["dark"], "0x": ["normal"] },
+      steel:    { "2x": ["rock", "ice", "fairy"], "0.5x": ["steel", "fire", "water", "electric"], "0x": [] },
+      fire:     { "2x": ["bug", "steel", "grass", "ice"], "0.5x": ["rock", "fire", "water", "dragon"], "0x": [] },
+      water:    { "2x": ["ground", "rock", "fire"], "0.5x": ["water", "grass", "dragon"], "0x": [] },
+      grass:    { "2x": ["ground", "rock", "water"], "0.5x": ["flying", "poison", "bug", "steel", "fire", "grass", "dragon"], "0x": [] },
+      electric: { "2x": ["flying", "water"], "0.5x": ["grass", "electric", "dragon"], "0x": ["ground"] },
+      psychic:  { "2x": ["fighting", "poison"], "0.5x": ["steel", "psychic"], "0x": ["dark"] },
+      ice:      { "2x": ["flying", "ground", "grass", "dragon"], "0.5x": ["steel", "fire", "water", "ice"], "0x": [] },
+      dragon:   { "2x": ["dragon"], "0.5x": ["steel"], "0x": ["fairy"] },
+      dark:     { "2x": ["ghost", "psychic"], "0.5x": ["fighting", "dark", "fairy"], "0x": [] },
+      fairy:    { "2x": ["fighting", "dragon", "dark"], "0.5x": ["poison", "steel", "fire"], "0x": [] }
+    };
+
+    // maps standard pokeapi numeric type_id (1..18) to lowercase type names when parsing moves.csv
+    const POKEAPI_TYPE_IDS = {
+      1: "normal", 2: "fighting", 3: "flying", 4: "poison", 5: "ground", 6: "rock",
+      7: "bug", 8: "ghost", 9: "steel", 10: "fire", 11: "water", 12: "grass",
+      13: "electric", 14: "psychic", 15: "ice", 16: "dragon", 17: "dark", 18: "fairy"
+    };
+
+    // maps standard pokeapi numeric damage_class_id (1..3) to move category strings
+    const POKEAPI_CLASS_IDS = {
+      1: "Status",
+      2: "Physical",
+      3: "Special"
+    };
+
+    // shared github base url for pokeapi sprite images
+    const SPRITE_PREFIX = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
+
+    // compact tuple array: [id, name, type1, type2, hp, atk, def, spa, spd, spe, gen, isLegendary, spriteFile]
+    const DEFAULT_ROSTER_RAW = [
+      [3,"Venusaur","grass","poison",80,82,83,100,100,80,"gen-i",0,"3.png"],
+      [6,"Charizard","fire","flying",78,84,78,109,85,100,"gen-i",0,"6.png"],
+      [9,"Blastoise","water","",79,83,100,85,105,78,"gen-i",0,"9.png"],
+      [25,"Pikachu","electric","",35,55,40,50,50,90,"gen-i",0,"25.png"],
+      [59,"Arcanine","fire","",90,110,80,100,80,95,"gen-i",0,"59.png"],
+      [65,"Alakazam","psychic","",55,50,45,135,95,120,"gen-i",0,"65.png"],
+      [68,"Machamp","fighting","",90,130,80,65,85,55,"gen-i",0,"68.png"],
+      [94,"Gengar","ghost","poison",60,65,60,130,75,110,"gen-i",0,"94.png"],
+      [130,"Gyarados","water","flying",95,125,79,60,100,81,"gen-i",0,"130.png"],
+      [131,"Lapras","water","ice",130,85,80,85,95,60,"gen-i",0,"131.png"],
+      [135,"Jolteon","electric","",65,65,60,110,95,130,"gen-i",0,"135.png"],
+      [143,"Snorlax","normal","",160,110,65,65,110,30,"gen-i",0,"143.png"],
+      [149,"Dragonite","dragon","flying",91,134,95,100,100,80,"gen-i",0,"149.png"],
+      [150,"Mewtwo","psychic","",106,110,90,154,90,130,"gen-i",1,"150.png"],
+      [181,"Ampharos","electric","",90,75,85,115,90,55,"gen-ii",0,"181.png"],
+      [197,"Umbreon","dark","",95,65,110,60,130,65,"gen-ii",0,"197.png"],
+      [212,"Scizor","bug","steel",70,130,100,55,80,65,"gen-ii",0,"212.png"],
+      [248,"Tyranitar","rock","dark",100,134,110,95,100,61,"gen-ii",0,"248.png"],
+      [249,"Lugia","psychic","flying",106,90,130,90,154,110,"gen-ii",1,"249.png"],
+      [257,"Blaziken","fire","fighting",80,120,70,110,70,80,"gen-iii",0,"257.png"],
+      [260,"Swampert","water","ground",100,110,90,85,90,60,"gen-iii",0,"260.png"],
+      [282,"Gardevoir","psychic","fairy",68,65,65,125,115,80,"gen-iii",0,"282.png"],
+      [373,"Salamence","dragon","flying",95,135,80,110,80,100,"gen-iii",0,"373.png"],
+      [376,"Metagross","steel","psychic",80,135,130,95,90,70,"gen-iii",0,"376.png"],
+      [384,"Rayquaza","dragon","flying",105,150,90,150,90,95,"gen-iii",1,"384.png"],
+      [392,"Infernape","fire","fighting",76,104,71,104,71,108,"gen-iv",0,"392.png"],
+      [445,"Garchomp","dragon","ground",108,130,95,80,85,102,"gen-iv",0,"445.png"],
+      [448,"Lucario","fighting","steel",70,110,70,115,70,90,"gen-iv",0,"448.png"],
+      [461,"Weavile","dark","ice",70,120,65,45,85,125,"gen-iv",0,"461.png"],
+      [468,"Togekiss","fairy","flying",85,50,95,120,115,80,"gen-iv",0,"468.png"],
+      [479,"Rotom","electric","ghost",50,50,77,95,77,91,"gen-iv",0,"479.png"],
+      [491,"Darkrai","dark","",70,90,90,135,90,125,"gen-iv",1,"491.png"],
+      [571,"Zoroark","dark","",60,105,60,120,60,105,"gen-v",0,"571.png"],
+      [612,"Haxorus","dragon","",76,147,90,60,70,97,"gen-v",0,"612.png"],
+      [635,"Hydreigon","dark","dragon",92,105,90,125,90,98,"gen-v",0,"635.png"],
+      [637,"Volcarona","bug","fire",85,60,65,135,105,100,"gen-v",0,"637.png"],
+      [658,"Greninja","water","dark",72,95,67,103,71,122,"gen-vi",0,"658.png"],
+      [681,"Aegislash-Shield","steel","ghost",60,50,140,50,140,60,"gen-vi",0,"681.png"],
+      [700,"Sylveon","fairy","",95,65,65,110,130,60,"gen-vi",0,"700.png"],
+      [706,"Goodra","dragon","",90,100,70,110,150,80,"gen-vi",0,"706.png"],
+      [724,"Decidueye","grass","ghost",78,107,75,100,100,70,"gen-vii",0,"724.png"],
+      [778,"Mimikyu-Disguised","ghost","fairy",55,90,80,50,105,96,"gen-vii",0,"778.png"],
+      [815,"Cinderace","fire","",80,116,75,65,75,119,"gen-viii",0,"815.png"],
+      [823,"Corviknight","flying","steel",98,87,105,53,85,67,"gen-viii",0,"823.png"],
+      [887,"Dragapult","dragon","ghost",88,120,75,100,75,142,"gen-viii",0,"887.png"],
+      [908,"Meowscarada","grass","dark",76,110,70,81,70,123,"gen-ix",0,"908.png"],
+      [937,"Ceruledge","fire","ghost",75,125,80,60,100,85,"gen-ix",0,"937.png"],
+      [959,"Tinkaton","fairy","steel",85,75,77,70,105,94,"gen-ix",0,"959.png"],
+      [1000,"Gholdengo","steel","ghost",87,60,95,133,91,84,"gen-ix",0,"1000.png"],
+      [1007,"Koraidon","fighting","dragon",100,135,115,85,100,135,"gen-ix",1,"1007.png"],
+      [1008,"Miraidon","electric","dragon",100,85,100,135,115,135,"gen-ix",1,"1008.png"]
+    ];
+
+    // official type badge hex colors
+    const TYPE_COLORS = {
+      normal: "#A8A77A", fire: "#EE8130", water: "#6390F0", electric: "#F7D02C",
+      grass: "#7AC74C", ice: "#96D9D6", fighting: "#C22E28", poison: "#A33EA1",
+      ground: "#E2BF65", flying: "#A98FF3", psychic: "#F95587", bug: "#A6B91A",
+      rock: "#B6A136", ghost: "#735797", dragon: "#6F35FC", dark: "#705746",
+      steel: "#B7B7CE", fairy: "#D685AD"
+    };
+
+    // inline svg fallback image used if a remote sprite fails to load
+    const FALLBACK_SPRITE = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+        <circle cx="48" cy="48" r="38" fill="#1e293b" stroke="#94a3b8" stroke-width="5"/>
+        <path d="M10 48 A38 38 0 0 1 86 48 Z" fill="#ef4444"/>
+        <line x1="10" y1="48" x2="86" y2="48" stroke="#0f172a" stroke-width="7"/>
+        <circle cx="48" cy="48" r="12" fill="#f8fafc" stroke="#0f172a" stroke-width="6"/>
+      </svg>`
+    );
+
+    // =========================================================================
+    // 2. built-in move dictionary & moves.csv integration
+    // =========================================================================
+
+    // default fallback move pools per type (used before moves.csv is uploaded)
+    const BUILTIN_TYPE_MOVES = {
+      normal:   { phys: { name: "Body Slam", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Hyper Voice", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Extreme Speed", power: 60, accuracy: 100, cat: "Physical", pp: 20 } },
+      fire:     { phys: { name: "Flare Blitz", power: 95, accuracy: 100, pp: 10 }, spec: { name: "Flamethrower", power: 90, accuracy: 100, pp: 15 }, prio: { name: "Flame Charge", power: 50, accuracy: 100, cat: "Physical", pp: 20 } },
+      water:    { phys: { name: "Liquidation", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Surf", power: 90, accuracy: 100, pp: 15 }, prio: { name: "Aqua Jet", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      electric: { phys: { name: "Wild Charge", power: 90, accuracy: 100, pp: 15 }, spec: { name: "Thunderbolt", power: 90, accuracy: 100, pp: 15 }, prio: { name: "Quick Attack", type: "normal", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      grass:    { phys: { name: "Leaf Blade", power: 90, accuracy: 100, pp: 15 }, spec: { name: "Energy Ball", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Grassy Glide", power: 55, accuracy: 100, cat: "Physical", pp: 20 } },
+      ice:      { phys: { name: "Icicle Crash", power: 85, accuracy: 90, pp: 10 }, spec: { name: "Ice Beam", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Ice Shard", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      fighting: { phys: { name: "Close Combat", power: 100, accuracy: 100, pp: 10 }, spec: { name: "Aura Sphere", power: 85, accuracy: 100, pp: 15 }, prio: { name: "Mach Punch", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      poison:   { phys: { name: "Poison Jab", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Sludge Bomb", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Quick Attack", type: "normal", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      ground:   { phys: { name: "Earthquake", power: 100, accuracy: 100, pp: 10 }, spec: { name: "Earth Power", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Mud Shot", power: 55, accuracy: 95, cat: "Special", pp: 20 } },
+      flying:   { phys: { name: "Brave Bird", power: 95, accuracy: 100, pp: 10 }, spec: { name: "Air Slash", power: 85, accuracy: 95, pp: 15 }, prio: { name: "Quick Attack", type: "normal", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      psychic:  { phys: { name: "Psycho Cut", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Psychic", power: 90, accuracy: 100, pp: 10 }, prio: { name: "Vacuum Wave", type: "fighting", power: 40, accuracy: 100, cat: "Special", pp: 20 } },
+      bug:      { phys: { name: "X-Scissor", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Bug Buzz", power: 90, accuracy: 100, pp: 10 }, prio: { name: "First Impression", power: 55, accuracy: 100, cat: "Physical", pp: 20 } },
+      rock:     { phys: { name: "Stone Edge", power: 95, accuracy: 85, pp: 10 }, spec: { name: "Power Gem", power: 85, accuracy: 100, pp: 15 }, prio: { name: "Accelerock", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      ghost:    { phys: { name: "Poltergeist", power: 95, accuracy: 90, pp: 10 }, spec: { name: "Shadow Ball", power: 85, accuracy: 100, pp: 15 }, prio: { name: "Shadow Sneak", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      dragon:   { phys: { name: "Dragon Claw", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Dragon Pulse", power: 85, accuracy: 100, pp: 10 }, prio: { name: "Extreme Speed", type: "normal", power: 60, accuracy: 100, cat: "Physical", pp: 20 } },
+      dark:     { phys: { name: "Crunch", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Dark Pulse", power: 85, accuracy: 100, pp: 15 }, prio: { name: "Sucker Punch", power: 55, accuracy: 100, cat: "Physical", pp: 20 } },
+      steel:    { phys: { name: "Iron Head", power: 85, accuracy: 100, pp: 15 }, spec: { name: "Flash Cannon", power: 85, accuracy: 100, pp: 10 }, prio: { name: "Bullet Punch", power: 40, accuracy: 100, cat: "Physical", pp: 20 } },
+      fairy:    { phys: { name: "Play Rough", power: 90, accuracy: 90, pp: 10 }, spec: { name: "Moonblast", power: 95, accuracy: 100, pp: 15 }, prio: { name: "Quick Attack", type: "normal", power: 40, accuracy: 100, cat: "Physical", pp: 20 } }
+    };
+
+    // secondary coverage type assigned to single-type pokemon when building fallback movesets
+    const COVERAGE_MAP = {
+      normal: "ground", fire: "ground", water: "ice", electric: "ice",
+      grass: "ground", ice: "water", fighting: "rock", poison: "dark",
+      ground: "rock", flying: "fighting", psychic: "ghost", bug: "fighting",
+      rock: "ground", ghost: "fighting", dragon: "fire", dark: "fighting",
+      steel: "ground", fairy: "psychic"
+    };
+
+    // holds parsed moves from moves.csv once uploaded (null until user uploads a moves csv)
+    let customMovesByType = null;
+    // holds optional per-pokemon move lists if moves.csv includes a pokemon or pokemon_id column
+    let customLearnsets = null;
+    // total count of moves imported from moves.csv
+    let customMoveCount = 0;
+
+    // helper to format slug identifiers like "thunder-punch" into "Thunder Punch"
+    function formatMoveName(raw) {
+      return String(raw || "")
+        .trim()
+        .replace(/[-_]+/g, " ")
+        .replace(/\b\w/g, ch => ch.toUpperCase());
+    }
+
+    // picks a random element from a non-empty array
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // builds 4 battle moves for a pokemon using uploaded moves.csv if available, otherwise built-in moves
+    function generateMoveset(poke) {
+      const isPhysical = poke.atk >= poke.spa;
+      const prefCat = isPhysical ? "Physical" : "Special";
+      const t1 = poke.type1 || "normal";
+      const t2 = poke.type2 || "";
+
+      // path a: if moves.csv included a learnset column mapping moves directly to this pokemon
+      if (customLearnsets) {
+        const directPool = customLearnsets[poke.name.toLowerCase()] || customLearnsets[String(poke.id)];
+        if (directPool && directPool.length >= 4) {
+          const attacks = directPool.filter(m => m.category !== "Status" && m.power > 0);
+          const sorted = [...attacks].sort((a, b) => {
+            const aStab = (a.type === t1 || a.type === t2) ? 1.35 : 1.0;
+            const bStab = (b.type === t1 || b.type === t2) ? 1.35 : 1.0;
+            const aCat = a.category === prefCat ? 1.15 : 1.0;
+            const bCat = b.category === prefCat ? 1.15 : 1.0;
+            return (b.power * bStab * bCat) - (a.power * aStab * aCat);
+          });
+          // take top 6 candidates and sample 4 so rerolling gives varied legal sets
+          const candidates = sorted.slice(0, Math.min(8, sorted.length));
+          const chosen = [];
+          while (chosen.length < 4 && candidates.length > 0) {
+            const idx = Math.floor(Math.random() * candidates.length);
+            const m = candidates.splice(idx, 1)[0];
+            chosen.push({ ...m, pp: m.maxPp });
+          }
+          if (chosen.length === 4) return chosen;
+        }
+      }
+
+      // path b: if moves.csv was uploaded (type-indexed pool), sample real moves matching types & category
+      if (customMovesByType) {
+        const pool1 = customMovesByType[t1] || [];
+        const covType = t2 ? t2 : (COVERAGE_MAP[t1] || "normal");
+        const pool2 = customMovesByType[covType] || pool1;
+
+        // filter damaging moves matching preferred physical/special category
+        const primaryMatches = pool1.filter(m => m.category === prefCat && m.power >= 50);
+        const primaryFallback = pool1.filter(m => m.category !== "Status" && m.power > 0);
+        const m1Src = primaryMatches.length ? pickRandom(primaryMatches) : (primaryFallback.length ? pickRandom(primaryFallback) : null);
+
+        // pick a second distinct primary/stab or coverage attack
+        const covMatches = pool2.filter(m => m.category === prefCat && m.power >= 50 && (!m1Src || m.name !== m1Src.name));
+        const covFallback = pool2.filter(m => m.category !== "Status" && m.power > 0 && (!m1Src || m.name !== m1Src.name));
+        const m2Src = covMatches.length ? pickRandom(covMatches) : (covFallback.length ? pickRandom(covFallback) : m1Src);
+
+        // look for a priority move (priority > 0) or fast low-power move in type pool
+        const prioPool = [...pool1, ...(customMovesByType.normal || [])].filter(m => m.priority > 0 && m.category !== "Status" && m.power > 0);
+        const m3Src = prioPool.length ? pickRandom(prioPool) : null;
+
+        if (m1Src && m2Src) {
+          const move1 = { ...m1Src, pp: m1Src.maxPp };
+          const move2 = { ...m2Src, pp: m2Src.maxPp };
+          const move3 = m3Src
+            ? { ...m3Src, pp: m3Src.maxPp }
+            : { name: "Quick Attack", type: "normal", category: "Physical", power: 40, accuracy: 100, pp: 20, maxPp: 20, priority: 1, effect: null };
+          const move4 = buildTacticalStatusMove(poke, t1, isPhysical);
+          return [move1, move2, move3, move4];
+        }
+      }
+
+      // path c: default built-in moveset generator (before any moves.csv is uploaded)
+      const pool1 = BUILTIN_TYPE_MOVES[t1] || BUILTIN_TYPE_MOVES.normal;
+      const m1Base = isPhysical ? pool1.phys : pool1.spec;
+      const move1 = {
+        name: m1Base.name,
+        type: t1,
+        category: prefCat,
+        power: m1Base.power,
+        accuracy: m1Base.accuracy,
+        pp: m1Base.pp,
+        maxPp: m1Base.pp,
+        priority: 0,
+        effect: null
+      };
+
+      const covType = t2 ? t2 : (COVERAGE_MAP[t1] || "ground");
+      const pool2 = BUILTIN_TYPE_MOVES[covType] || BUILTIN_TYPE_MOVES.ground;
+      const m2Base = isPhysical ? pool2.phys : pool2.spec;
+      const move2 = {
+        name: m2Base.name,
+        type: covType,
+        category: prefCat,
+        power: m2Base.power,
+        accuracy: m2Base.accuracy,
+        pp: m2Base.pp,
+        maxPp: m2Base.pp,
+        priority: 0,
+        effect: null
+      };
+
+      const prioBase = pool1.prio;
+      const move3 = {
+        name: prioBase.name,
+        type: prioBase.type || t1,
+        category: prioBase.cat || prefCat,
+        power: prioBase.power,
+        accuracy: prioBase.accuracy,
+        pp: prioBase.pp,
+        maxPp: prioBase.pp,
+        priority: 1,
+        effect: null
+      };
+
+      const move4 = buildTacticalStatusMove(poke, t1, isPhysical);
+      return [move1, move2, move3, move4];
+    }
+
+    // builds the 4th tactical support move (heal or stat boost) tailored to the pokemon's stats
+    function buildTacticalStatusMove(poke, t1, isPhysical) {
+      const bulkScore = poke.hp + poke.def + poke.spd;
+      if (bulkScore >= 285) {
+        const healName = t1 === "flying" ? "Roost" : (t1 === "fairy" || t1 === "dark" ? "Moonlight" : "Recover");
+        return {
+          name: healName,
+          type: t1 === "flying" ? "flying" : (t1 === "fairy" ? "fairy" : "normal"),
+          category: "Status",
+          power: 0,
+          accuracy: 100,
+          pp: 10,
+          maxPp: 10,
+          priority: 0,
+          effect: { kind: "heal", ratio: 0.5 }
+        };
+      }
+      if (poke.atk >= poke.spa + 15) {
+        return {
+          name: "Swords Dance",
+          type: "normal",
+          category: "Status",
+          power: 0,
+          accuracy: 100,
+          pp: 15,
+          maxPp: 15,
+          priority: 0,
+          effect: { kind: "boost", stats: { atk: 2 } }
+        };
+      }
+      if (poke.spa >= poke.atk + 15) {
+        return {
+          name: "Nasty Plot",
+          type: "dark",
+          category: "Status",
+          power: 0,
+          accuracy: 100,
+          pp: 15,
+          maxPp: 15,
+          priority: 0,
+          effect: { kind: "boost", stats: { spa: 2 } }
+        };
+      }
+      if (isPhysical) {
+        return {
+          name: "Bulk Up",
+          type: "fighting",
+          category: "Status",
+          power: 0,
+          accuracy: 100,
+          pp: 15,
+          maxPp: 15,
+          priority: 0,
+          effect: { kind: "boost", stats: { atk: 1, def: 1 } }
+        };
+      }
+      return {
+        name: "Calm Mind",
+        type: "psychic",
+        category: "Status",
+        power: 0,
+        accuracy: 100,
+        pp: 15,
+        maxPp: 15,
+        priority: 0,
+        effect: { kind: "boost", stats: { spa: 1, spd: 1 } }
+      };
+    }
+
+    // =========================================================================
+    // 3. web audio api procedural retro sound effects engine
+    // =========================================================================
+
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // lazily creates or resumes the browser audiocontext after user interaction
+    function getAudioCtx() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    // synthesizes a short oscillator tone at a given frequency, waveform, volume, and delay
+    function playTone(freq, duration, type = "square", volume = 0.08, delay = 0) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+      gain.gain.setValueAtTime(volume, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + duration);
+    }
+
+    // collection of multi-note sound cues for ui clicks, hits, heals, boosts, faints, and victories
+    const SFX = {
+      click() { playTone(520, 0.06, "triangle", 0.06); },
+      hitNormal() {
+        playTone(180, 0.09, "sawtooth", 0.09, 0);
+        playTone(110, 0.12, "square", 0.08, 0.05);
+      },
+      hitSuper() {
+        playTone(340, 0.08, "square", 0.09, 0);
+        playTone(480, 0.08, "square", 0.09, 0.06);
+        playTone(680, 0.16, "sawtooth", 0.1, 0.12);
+      },
+      hitResist() {
+        playTone(140, 0.12, "triangle", 0.07, 0);
+        playTone(95, 0.14, "triangle", 0.06, 0.07);
+      },
+      heal() {
+        playTone(440, 0.09, "sine", 0.08, 0);
+        playTone(554, 0.09, "sine", 0.08, 0.08);
+        playTone(659, 0.18, "sine", 0.09, 0.16);
+      },
+      boost() {
+        playTone(330, 0.07, "triangle", 0.08, 0);
+        playTone(440, 0.07, "triangle", 0.08, 0.06);
+        playTone(587, 0.14, "triangle", 0.09, 0.12);
+      },
+      faint() {
+        playTone(300, 0.12, "sawtooth", 0.08, 0);
+        playTone(220, 0.14, "sawtooth", 0.08, 0.1);
+        playTone(130, 0.25, "sawtooth", 0.07, 0.22);
+      },
+      victory() {
+        const notes = [523, 659, 784, 1046];
+        notes.forEach((n, i) => playTone(n, i === 3 ? 0.35 : 0.11, "square", 0.07, i * 0.11));
+      }
+    };
+
+    // flips sfx state and updates the top-bar button text
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById("sound-icon");
+      icon.textContent = soundEnabled ? "ON" : "OFF";
+      icon.className = soundEnabled
+        ? "text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300"
+        : "text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-800 text-slate-400";
+      if (soundEnabled) SFX.click();
+    }
+
+    // =========================================================================
+    // 4. global application state & active moveset cache
+    // =========================================================================
+
+    // expands compact tuple rows into named pokemon objects
+    let roster = DEFAULT_ROSTER_RAW.map(row => ({
+      id: row[0],
+      name: row[1],
+      type1: row[2],
+      type2: row[3],
+      hp: row[4],
+      atk: row[5],
+      def: row[6],
+      spa: row[7],
+      spd: row[8],
+      spe: row[9],
+      bst: row[4] + row[5] + row[6] + row[7] + row[8] + row[9],
+      generation: row[10],
+      isLegendary: Boolean(row[11]),
+      spriteUrl: SPRITE_PREFIX + row[12]
+    }));
+
+    let battleLevel = 50;
+    let selectingTarget = "player"; // determines whether clicking a roster card assigns 'player' or 'enemy'
+    let selectedPlayer = roster.find(p => p.name === "Charizard") || roster[0];
+    let selectedEnemy = roster.find(p => p.name === "Garchomp") || roster[1];
+
+    // stores the currently previewed 4 moves for player 1 and cpu so simulation matches what is shown
+    let previewMovesPlayer = generateMoveset(selectedPlayer);
+    let previewMovesEnemy = generateMoveset(selectedEnemy);
+
+    // active battle session object (null while on selection screen)
+    let battle = null;
+
+    // =========================================================================
+    // 5. toast notifications & rfc-4180 csv parsers (pokemon + moves)
+    // =========================================================================
+
+    // displays a temporary non-blocking status banner in the bottom-right corner
+    function showToast(message, tone = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900 border-sky-500/50 text-sky-200",
+        success: "bg-slate-900 border-emerald-500/50 text-emerald-200",
+        error: "bg-slate-900 border-rose-500/50 text-rose-200"
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-2xl text-xs sm:text-sm font-semibold backdrop-blur-md transition-all duration-300 ${colors[tone] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    // parses raw csv text into a 2d array of strings while properly respecting quoted commas and newlines
+    function parseRFC4180CSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = "";
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    // handles uploading pokemon_complete.csv and rebuilding the playable roster
+    function handleCSVUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const rows = parseRFC4180CSV(e.target.result);
+          if (rows.length < 2) {
+            showToast("Pokemon CSV file appears empty.", "error");
+            return;
+          }
+
+          const headers = rows[0].map(h => h.trim().toLowerCase());
+          const idx = (name) => headers.indexOf(name);
+
+          const iId = idx("id") !== -1 ? idx("id") : idx("pokedex_number");
+          const iName = idx("name");
+          const iT1 = idx("type_1");
+          const iT2 = idx("type_2");
+          const iHp = idx("hp");
+          const iAtk = idx("attack");
+          const iDef = idx("defense");
+          const iSpa = idx("sp_attack");
+          const iSpd = idx("sp_defense");
+          const iSpe = idx("speed");
+          const iGen = idx("generation");
+          const iLeg = idx("is_legendary");
+          const iMyth = idx("is_mythical");
+          const iSprite = idx("sprite_url");
+
+          if (iName === -1 || iT1 === -1 || iHp === -1 || iAtk === -1) {
+            showToast("CSV missing required columns (name, type_1, hp, attack...).", "error");
+            return;
+          }
+
+          const parsed = [];
+          for (let r = 1; r < rows.length; r++) {
+            const cols = rows[r];
+            if (cols.length < 6) continue;
+            const sprite = iSprite !== -1 ? (cols[iSprite] || "").trim() : "";
+            if (!sprite) continue; // skip alternate forms without sprite images
+
+            const hp = parseInt(cols[iHp], 10) || 50;
+            const atk = parseInt(cols[iAtk], 10) || 50;
+            const def = parseInt(cols[iDef], 10) || 50;
+            const spa = parseInt(cols[iSpa], 10) || 50;
+            const spd = parseInt(cols[iSpd], 10) || 50;
+            const spe = parseInt(cols[iSpe], 10) || 50;
+            const t1 = (cols[iT1] || "normal").trim().toLowerCase();
+            const t2 = iT2 !== -1 ? (cols[iT2] || "").trim().toLowerCase() : "";
+            const isLeg = (iLeg !== -1 && String(cols[iLeg]).toLowerCase() === "true") ||
+                          (iMyth !== -1 && String(cols[iMyth]).toLowerCase() === "true") ||
+                          (iLeg !== -1 && cols[iLeg] === "1");
+
+            parsed.push({
+              id: iId !== -1 ? (parseInt(cols[iId], 10) || r) : r,
+              name: (cols[iName] || `Pokemon #${r}`).trim(),
+              type1: TYPE_CHART[t1] ? t1 : "normal",
+              type2: TYPE_CHART[t2] ? t2 : "",
+              hp, atk, def, spa, spd, spe,
+              bst: hp + atk + def + spa + spd + spe,
+              generation: iGen !== -1 ? (cols[iGen] || "unknown").trim().toLowerCase() : "unknown",
+              isLegendary: isLeg,
+              spriteUrl: sprite
+            });
+          }
+
+          if (parsed.length === 0) {
+            showToast("No valid Pokemon rows with sprites found in CSV.", "error");
+            return;
+          }
+
+          roster = parsed;
+          selectedPlayer = roster[0];
+          selectedEnemy = roster[Math.min(5, roster.length - 1)];
+          previewMovesPlayer = generateMoveset(selectedPlayer);
+          previewMovesEnemy = generateMoveset(selectedEnemy);
+
+          updateDataBadges();
+          populateFilterDropdowns();
+          renderPreviews();
+          renderRosterGrid();
+          updatePreBattleOdds(1000);
+          SFX.victory();
+          showToast(`Loaded ${roster.length.toLocaleString()} Pokemon from CSV.`, "success");
+        } catch (err) {
+          console.error(err);
+          showToast("Failed to parse Pokemon CSV file.", "error");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // handles uploading moves.csv (supports both pokeapi raw moves.csv and cleaned move schemas)
+    function handleMovesCSVUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const rows = parseRFC4180CSV(e.target.result);
+          if (rows.length < 2) {
+            showToast("Moves CSV file appears empty.", "error");
+            return;
+          }
+
+          const headers = rows[0].map(h => h.trim().toLowerCase());
+          const firstCol = (nameList) => nameList.map(n => headers.indexOf(n)).find(i => i !== -1);
+
+          // detect column indices across common moves.csv naming conventions
+          const iName = firstCol(["identifier", "name", "move_name", "move"]);
+          const iType = firstCol(["type", "move_type", "type_name", "type_id"]);
+          const iCat = firstCol(["category", "damage_class", "damage_class_id", "class"]);
+          const iPow = firstCol(["power", "base_power"]);
+          const iAcc = firstCol(["accuracy", "acc"]);
+          const iPp = firstCol(["pp", "max_pp"]);
+          const iPrio = firstCol(["priority"]);
+          const iPoke = firstCol(["pokemon", "pokemon_name", "pokemon_id"]);
+
+          if (iName === undefined || iType === undefined) {
+            showToast("Moves CSV must have name/identifier and type/type_id columns.", "error");
+            return;
+          }
+
+          const byType = {};
+          Object.keys(TYPE_CHART).forEach(t => { byType[t] = []; });
+          const learnsets = iPoke !== undefined ? {} : null;
+          let count = 0;
+
+          for (let r = 1; r < rows.length; r++) {
+            const cols = rows[r];
+            if (cols.length < 3) continue;
+
+            const rawName = (cols[iName] || "").trim();
+            if (!rawName) continue;
+            const moveName = formatMoveName(rawName);
+
+            // normalize type (either text like "fire" or pokeapi numeric id like "10")
+            const rawType = (cols[iType] || "").trim().toLowerCase();
+            const typeName = TYPE_CHART[rawType]
+              ? rawType
+              : (POKEAPI_TYPE_IDS[parseInt(rawType, 10)] || "");
+            if (!typeName || !TYPE_CHART[typeName]) continue;
+
+            // parse power, accuracy, pp, and priority
+            const power = iPow !== undefined ? (parseInt(cols[iPow], 10) || 0) : 0;
+            const rawAcc = iAcc !== undefined ? parseFloat(cols[iAcc]) : NaN;
+            // normalize accuracy whether stored as 0-100 (e.g. 95) or 0-1 (e.g. 0.95)
+            let accuracy = 100;
+            if (!Number.isNaN(rawAcc) && rawAcc > 0) {
+              accuracy = rawAcc <= 1 ? Math.round(rawAcc * 100) : Math.round(rawAcc);
+            }
+            const pp = iPp !== undefined ? (parseInt(cols[iPp], 10) || 15) : 15;
+            const priority = iPrio !== undefined ? (parseInt(cols[iPrio], 10) || 0) : 0;
+
+            // normalize category (text "physical"/"special"/"status" or pokeapi id 1/2/3)
+            let category = power > 0 ? "Physical" : "Status";
+            if (iCat !== undefined) {
+              const rawCat = (cols[iCat] || "").trim().toLowerCase();
+              if (rawCat === "physical" || rawCat === "2") category = "Physical";
+              else if (rawCat === "special" || rawCat === "3") category = "Special";
+              else if (rawCat === "status" || rawCat === "1") category = "Status";
+              else if (POKEAPI_CLASS_IDS[parseInt(rawCat, 10)]) {
+                category = POKEAPI_CLASS_IDS[parseInt(rawCat, 10)];
+              }
+            }
+
+            const moveObj = {
+              name: moveName,
+              type: typeName,
+              category,
+              power: category === "Status" ? 0 : power,
+              accuracy,
+              pp,
+              maxPp: pp,
+              priority,
+              effect: null
+            };
+
+            byType[typeName].push(moveObj);
+            count++;
+
+            // if csv includes a pokemon column, index into learnsets map
+            if (learnsets && iPoke !== undefined) {
+              const pokeKey = (cols[iPoke] || "").trim().toLowerCase();
+              if (pokeKey) {
+                if (!learnsets[pokeKey]) learnsets[pokeKey] = [];
+                learnsets[pokeKey].push(moveObj);
+              }
+            }
+          }
+
+          if (count === 0) {
+            showToast("No valid moves parsed from CSV.", "error");
+            return;
+          }
+
+          customMovesByType = byType;
+          customLearnsets = learnsets;
+          customMoveCount = count;
+
+          // regenerate preview movesets for both selected fighters using the newly uploaded moves
+          previewMovesPlayer = generateMoveset(selectedPlayer);
+          previewMovesEnemy = generateMoveset(selectedEnemy);
+
+          updateDataBadges();
+          renderPreviews();
+          updatePreBattleOdds(1000);
+          SFX.victory();
+          showToast(`Imported ${count.toLocaleString()} moves from CSV.`, "success");
+        } catch (err) {
+          console.error(err);
+          showToast("Failed to parse Moves CSV file.", "error");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // updates the header status pills showing loaded pokemon count and move source
+    function updateDataBadges() {
+      const rBadge = document.getElementById("roster-badge");
+      rBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${roster.length.toLocaleString()} Pokemon`;
+
+      const mBadge = document.getElementById("moves-badge");
+      mBadge.innerHTML = customMovesByType
+        ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>${customMoveCount.toLocaleString()} CSV Moves`
+        : `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Built-in Moves`;
+    }
+
+    // =========================================================================
+    // 6. selection screen rendering & moveset preview helpers
+    // =========================================================================
+
+    // returns an html pill badge colored according to the elemental type
+    function typeBadgeHTML(type, small = false) {
+      if (!type) return "";
+      const bg = TYPE_COLORS[type] || "#64748b";
+      const sizeCls = small ? "text-[10px] px-2 py-0.5" : "text-[11px] px-2.5 py-0.5";
+      return `<span class="inline-block font-bold uppercase tracking-wider rounded-full text-slate-950 shadow-sm ${sizeCls}" style="background-color:${bg}">${type}</span>`;
+    }
+
+    // switches between level 50 and level 100 and recalculates preview odds
+    function setBattleLevel(lv) {
+      battleLevel = lv;
+      SFX.click();
+      const b50 = document.getElementById("btn-lv50");
+      const b100 = document.getElementById("btn-lv100");
+      if (lv === 50) {
+        b50.className = "px-2.5 py-1 text-xs font-bold rounded-lg transition bg-sky-500 text-slate-950 shadow cursor-pointer";
+        b100.className = "px-2.5 py-1 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white cursor-pointer";
+      } else {
+        b100.className = "px-2.5 py-1 text-xs font-bold rounded-lg transition bg-sky-500 text-slate-950 shadow cursor-pointer";
+        b50.className = "px-2.5 py-1 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white cursor-pointer";
+      }
+      if (!document.getElementById("battle-screen").classList.contains("hidden")) {
+        rematch();
+      } else {
+        updatePreBattleOdds(1000);
+      }
+    }
+
+    // highlights either the player 1 card or cpu card as the active roster target
+    function setSelectingTarget(target) {
+      selectingTarget = target;
+      SFX.click();
+      const sp = document.getElementById("slot-player");
+      const se = document.getElementById("slot-enemy");
+      const tp = document.getElementById("tag-selecting-player");
+      const te = document.getElementById("tag-selecting-enemy");
+
+      if (target === "player") {
+        sp.classList.add("border-sky-400", "active-slot-ring");
+        sp.classList.remove("border-slate-800");
+        se.classList.remove("border-rose-400", "active-slot-ring");
+        se.classList.add("border-slate-800");
+        tp.classList.remove("hidden");
+        te.classList.add("hidden");
+      } else {
+        se.classList.add("border-rose-400", "active-slot-ring");
+        se.classList.remove("border-slate-800");
+        sp.classList.remove("border-sky-400", "active-slot-ring");
+        sp.classList.add("border-slate-800");
+        te.classList.remove("hidden");
+        tp.classList.add("hidden");
+      }
+    }
+
+    // renders horizontal stat bars for hp, atk, def, spa, spd, and spe
+    function renderStatBarsHTML(poke) {
+      const stats = [
+        { label: "HP",  val: poke.hp,  color: "bg-emerald-400" },
+        { label: "ATK", val: poke.atk, color: "bg-rose-400" },
+        { label: "DEF", val: poke.def, color: "bg-amber-400" },
+        { label: "SPA", val: poke.spa, color: "bg-sky-400" },
+        { label: "SPD", val: poke.spd, color: "bg-indigo-400" },
+        { label: "SPE", val: poke.spe, color: "bg-pink-400" }
+      ];
+      return stats.map(s => {
+        const pct = Math.min(100, Math.round((s.val / 180) * 100));
+        return `
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="w-7 font-bold text-slate-400">${s.label}</span>
+            <span class="w-7 text-right font-mono font-bold text-slate-200">${s.val}</span>
+            <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${s.color} rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // renders a compact 2x2 grid of the 4 moves assigned to a previewed fighter
+    function renderMovesetPreviewHTML(moves) {
+      return `
+        <div class="mt-3 pt-2.5 border-t border-slate-800/90">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assigned Moveset</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${moves.map(m => {
+              const borderCol = TYPE_COLORS[m.type] || "#64748b";
+              const info = m.power > 0 ? `PWR ${m.power}` : "STATUS";
+              return `
+                <div class="px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-1 text-[10px]" style="border-left: 3px solid ${borderCol}">
+                  <span class="font-bold text-slate-200 truncate">${m.name}</span>
+                  <span class="font-mono text-slate-400 shrink-0">${info}</span>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    // updates a fighter preview slot (player or enemy) with sprite, types, stats, and moveset
+    function renderPreviewCard(containerId, poke, moves) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = `
+        <div class="flex items-center gap-3 mb-2.5">
+          <div class="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-center shrink-0">
+            <img src="${poke.spriteUrl}" alt="${poke.name}" onerror="this.src='${FALLBACK_SPRITE}'" class="poke-sprite w-16 h-16 object-contain" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <h3 class="font-arcade text-lg font-bold text-white truncate">${poke.name}</h3>
+              ${poke.isLegendary ? '<span title="Legendary or Mythical" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">LEG</span>' : ''}
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1">
+              ${typeBadgeHTML(poke.type1, true)}
+              ${typeBadgeHTML(poke.type2, true)}
+            </div>
+            <div class="text-[11px] font-semibold text-slate-400 mt-1">
+              BST: <span class="text-white font-mono font-bold">${poke.bst}</span>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-1">
+          ${renderStatBarsHTML(poke)}
+        </div>
+        ${renderMovesetPreviewHTML(moves)}
+      `;
+    }
+
+    // refreshes both player and enemy preview cards
+    function renderPreviews() {
+      renderPreviewCard("preview-player", selectedPlayer, previewMovesPlayer);
+      renderPreviewCard("preview-enemy", selectedEnemy, previewMovesEnemy);
+    }
+
+    // generates fresh movesets for both previewed fighters and recalculates pre-battle odds
+    function rerollBothMovesets() {
+      SFX.boost();
+      previewMovesPlayer = generateMoveset(selectedPlayer);
+      previewMovesEnemy = generateMoveset(selectedEnemy);
+      renderPreviews();
+      updatePreBattleOdds(1000);
+    }
+
+    // populates the type and generation filter dropdown menus from current roster data
+    function populateFilterDropdowns() {
+      const typeSelect = document.getElementById("filter-type");
+      typeSelect.innerHTML = `<option value="">All Types</option>` +
+        Object.keys(TYPE_CHART).map(t => `<option value="${t}">${t.charAt(0).toUpperCase() + t.slice(1)}</option>`).join("");
+
+      const gens = [...new Set(roster.map(p => p.generation))].sort();
+      const genSelect = document.getElementById("filter-gen");
+      genSelect.innerHTML = `<option value="">All Generations</option>` +
+        gens.map(g => `<option value="${g}">${g.toUpperCase()}</option>`).join("");
+    }
+
+    // returns the subset of pokemon matching the current search text, type, generation, and legendary toggle
+    function getFilteredRoster() {
+      const q = document.getElementById("filter-search").value.trim().toLowerCase();
+      const t = document.getElementById("filter-type").value;
+      const g = document.getElementById("filter-gen").value;
+      const incLeg = document.getElementById("filter-legendary").checked;
+
+      return roster.filter(p => {
+        if (q && !p.name.toLowerCase().includes(q)) return false;
+        if (t && p.type1 !== t && p.type2 !== t) return false;
+        if (g && p.generation !== g) return false;
+        if (!incLeg && p.isLegendary) return false;
+        return true;
+      });
+    }
+
+    // renders the clickable pokemon cards below the preview panel (capped at 180 cards for fast dom speed)
+    function renderRosterGrid() {
+      const filtered = getFilteredRoster();
+      document.getElementById("filter-count").textContent = `Showing ${filtered.length.toLocaleString()} Pokemon`;
+
+      const grid = document.getElementById("roster-grid");
+      const displayList = filtered.slice(0, 180);
+
+      grid.innerHTML = displayList.map(p => {
+        const isP = selectedPlayer && selectedPlayer.id === p.id && selectedPlayer.name === p.name;
+        const isE = selectedEnemy && selectedEnemy.id === p.id && selectedEnemy.name === p.name;
+        let ringCls = "border-slate-800 hover:border-slate-600";
+        if (isP && isE) ringCls = "border-purple-400 bg-purple-950/20";
+        else if (isP) ringCls = "border-sky-400 bg-sky-950/20";
+        else if (isE) ringCls = "border-rose-400 bg-rose-950/20";
+
+        return `
+          <button onclick="selectPokemon(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="group text-left rounded-2xl bg-slate-900/80 hover:bg-slate-800/90 border ${ringCls} p-3 transition flex flex-col items-center relative cursor-pointer">
+            ${isP ? '<span class="absolute top-2 left-2 text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500 text-slate-950">P1</span>' : ''}
+            ${isE ? '<span class="absolute top-2 right-2 text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-500 text-white">CPU</span>' : ''}
+            <img src="${p.spriteUrl}" alt="${p.name}" loading="lazy" onerror="this.src='${FALLBACK_SPRITE}'" class="poke-sprite w-16 h-16 object-contain group-hover:scale-110 transition-transform duration-200" />
+            <div class="font-bold text-xs sm:text-sm text-white text-center truncate w-full mt-1">
+              ${p.name}
+            </div>
+            <div class="flex flex-wrap justify-center gap-1 mt-1.5">
+              ${typeBadgeHTML(p.type1, true)}
+              ${typeBadgeHTML(p.type2, true)}
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mt-1.5">BST ${p.bst}</div>
+          </button>
+        `;
+      }).join("");
+
+      if (filtered.length > 180) {
+        grid.innerHTML += `
+          <div class="col-span-full text-center py-3 text-xs text-slate-400">
+            Showing first 180 of ${filtered.length.toLocaleString()} matches. Use search or filters to narrow down.
+          </div>
+        `;
+      }
+    }
+
+    // assigns a clicked roster card to either player 1 or cpu, generates its moveset, and updates odds
+    function selectPokemon(id, name) {
+      const found = roster.find(p => p.id === id && p.name === name);
+      if (!found) return;
+      SFX.click();
+      if (selectingTarget === "player") {
+        selectedPlayer = found;
+        previewMovesPlayer = generateMoveset(found);
+      } else {
+        selectedEnemy = found;
+        previewMovesEnemy = generateMoveset(found);
+      }
+      renderPreviews();
+      renderRosterGrid();
+      updatePreBattleOdds(1000);
+    }
+
+    // picks two random pokemon from the currently filtered roster and updates previews & odds
+    function randomizeMatchup() {
+      const pool = getFilteredRoster();
+      const source = pool.length >= 2 ? pool : roster;
+      const idx1 = Math.floor(Math.random() * source.length);
+      let idx2 = Math.floor(Math.random() * source.length);
+      if (source.length > 1 && idx2 === idx1) {
+        idx2 = (idx1 + 1) % source.length;
+      }
+      selectedPlayer = source[idx1];
+      selectedEnemy = source[idx2];
+      previewMovesPlayer = generateMoveset(selectedPlayer);
+      previewMovesEnemy = generateMoveset(selectedEnemy);
+      SFX.boost();
+      renderPreviews();
+      renderRosterGrid();
+      updatePreBattleOdds(1000);
+    }
+
+    // =========================================================================
+    // 7. core battle math & damage calculation engine
+    // =========================================================================
+
+    // computes combined type effectiveness multiplier (0x, 0.25x, 0.5x, 1x, 2x, or 4x)
+    function getTypeMultiplier(moveType, defType1, defType2) {
+      const chart = TYPE_CHART[moveType];
+      if (!chart) return 1;
+      const multFor = (defType) => {
+        if (!defType) return 1;
+        if (chart["0x"].includes(defType)) return 0;
+        if (chart["2x"].includes(defType)) return 2;
+        if (chart["0.5x"].includes(defType)) return 0.5;
+        return 1;
+      };
+      return multFor(defType1) * multFor(defType2);
+    }
+
+    // standard pokemon hp formula (without evs/ivs)
+    function calcMaxHp(baseHp, level) {
+      if (baseHp === 1) return 1; // shedinja special 1 hp rule
+      return Math.floor((2 * baseHp * level) / 100) + level + 10;
+    }
+
+    // standard pokemon non-hp stat formula (attack, defense, sp. atk, sp. def, speed)
+    function calcStat(baseStat, level) {
+      return Math.floor((2 * baseStat * level) / 100) + 5;
+    }
+
+    // converts a stat stage (-6 to +6) into its battle multiplier (0.25x to 4.0x)
+    function stageMultiplier(stage) {
+      const clamped = Math.max(-6, Math.min(6, stage));
+      return clamped >= 0 ? (2 + clamped) / 2 : 2 / (2 - clamped);
+    }
+
+    // constructs a fresh battle-ready fighter object with calculated stats and deep-copied moves
+    function createFighter(poke, level, customMoves = null) {
+      const maxHp = calcMaxHp(poke.hp, level);
+      const moves = (customMoves || generateMoveset(poke)).map(m => ({ ...m, pp: m.maxPp }));
+      return {
+        ...poke,
+        level,
+        maxHp,
+        currentHp: maxHp,
+        stats: {
+          atk: calcStat(poke.atk, level),
+          def: calcStat(poke.def, level),
+          spa: calcStat(poke.spa, level),
+          spd: calcStat(poke.spd, level),
+          spe: calcStat(poke.spe, level)
+        },
+        stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+        moves
+      };
+    }
+
+    // returns a fighter's stat value after applying any active stage boosts or drops
+    function getEffectiveStat(fighter, statKey) {
+      return Math.floor(fighter.stats[statKey] * stageMultiplier(fighter.stages[statKey]));
+    }
+
+    // computes move damage; allowRandom=true adds critical hit roll (6.25%) and 0.85..1.00 variance
+    function computeDamage(attacker, defender, move, allowRandom = true) {
+      const typeMult = getTypeMultiplier(move.type, defender.type1, defender.type2);
+      if (typeMult === 0) {
+        return { damage: 0, typeMult: 0, isCrit: false };
+      }
+
+      const isPhys = move.category === "Physical";
+      const atkStat = getEffectiveStat(attacker, isPhys ? "atk" : "spa");
+      const defStat = getEffectiveStat(defender, isPhys ? "def" : "spd");
+      // 1.5x same-type attack bonus (stab) when move type matches attacker's primary or secondary type
+      const stab = (move.type === attacker.type1 || move.type === attacker.type2) ? 1.5 : 1.0;
+      const isCrit = allowRandom ? (Math.random() < 0.0625) : false;
+      const crit = isCrit ? 1.5 : 1.0;
+      const rand = allowRandom ? (0.85 + Math.random() * 0.15) : 0.925;
+
+      const baseDmg = ((((2 * attacker.level) / 5 + 2) * move.power * (atkStat / defStat)) / 50) + 2;
+      const damage = Math.max(1, Math.floor(baseDmg * stab * typeMult * crit * rand));
+
+      return { damage, typeMult, isCrit };
+    }
+
+    // tactical ai move selector used by both the cpu opponent and monte carlo simulations
+    function chooseAIMove(ai, opponent, turn) {
+      const available = ai.moves.filter(m => m.pp > 0);
+      if (available.length === 0) return ai.moves[0];
+
+      const hpRatio = ai.currentHp / ai.maxHp;
+
+      // 1. heal if hp drops below 45%
+      const healMove = available.find(m => m.effect && m.effect.kind === "heal");
+      if (healMove && hpRatio < 0.45 && Math.random() < 0.78) {
+        return healMove;
+      }
+
+      // 2. boost offensive/defensive stats early when healthy
+      const boostMove = available.find(m => m.effect && m.effect.kind === "boost");
+      if (boostMove && turn <= 2 && hpRatio > 0.65 && Math.random() < 0.45) {
+        const statKey = Object.keys(boostMove.effect.stats)[0];
+        if (ai.stages[statKey] < 2) return boostMove;
+      }
+
+      // 3. rank damaging moves by expected damage * accuracy, prioritizing guaranteed kos
+      const attacks = available.filter(m => m.category !== "Status");
+      if (attacks.length === 0) return available[0];
+
+      const scored = attacks.map(m => {
+        const accFactor = (m.accuracy || 100) / 100;
+        const est = computeDamage(ai, opponent, m, false).damage * accFactor;
+        const koBonus = est >= opponent.currentHp ? (m.priority > 0 ? 500 : 250) : 0;
+        const noise = 0.88 + Math.random() * 0.24;
+        return { move: m, score: (est + koBonus) * noise };
+      }).sort((a, b) => b.score - a.score);
+
+      return scored[0].move;
+    }
+
+    // =========================================================================
+    // 8. monte carlo win probability engine & sparkline renderer
+    // =========================================================================
+
+    // creates an isolated deep copy of a fighter so monte carlo rollouts never alter real battle state
+    function cloneFighter(f) {
+      return {
+        ...f,
+        stats: { ...f.stats },
+        stages: { ...f.stages },
+        moves: f.moves.map(m => ({ ...m }))
+      };
+    }
+
+    // runs a single headless battle rollout from the current state until one fighter faints (max 60 turns)
+    function simulateSingleBattle(f1Template, f2Template) {
+      const f1 = cloneFighter(f1Template);
+      const f2 = cloneFighter(f2Template);
+      let turns = 0;
+
+      while (f1.currentHp > 0 && f2.currentHp > 0 && turns < 60) {
+        turns++;
+        const m1 = chooseAIMove(f1, f2, turns);
+        const m2 = chooseAIMove(f2, f1, turns);
+
+        // determine turn order using priority bracket first, then effective speed
+        let firstFirst = true;
+        if (m1.priority !== m2.priority) {
+          firstFirst = m1.priority > m2.priority;
+        } else {
+          const s1 = getEffectiveStat(f1, "spe");
+          const s2 = getEffectiveStat(f2, "spe");
+          if (s1 !== s2) firstFirst = s1 > s2;
+          else firstFirst = Math.random() < 0.5;
+        }
+
+        const actions = firstFirst
+          ? [{ atk: f1, def: f2, move: m1 }, { atk: f2, def: f1, move: m2 }]
+          : [{ atk: f2, def: f1, move: m2 }, { atk: f1, def: f2, move: m1 }];
+
+        for (const act of actions) {
+          if (f1.currentHp <= 0 || f2.currentHp <= 0) break;
+          act.move.pp = Math.max(0, act.move.pp - 1);
+
+          if (act.move.category === "Status" && act.move.effect) {
+            if (act.move.effect.kind === "heal") {
+              const healAmt = Math.max(1, Math.floor(act.atk.maxHp * act.move.effect.ratio));
+              act.atk.currentHp = Math.min(act.atk.maxHp, act.atk.currentHp + healAmt);
+            } else if (act.move.effect.kind === "boost") {
+              for (const [k, delta] of Object.entries(act.move.effect.stats)) {
+                act.atk.stages[k] = Math.max(-6, Math.min(6, act.atk.stages[k] + delta));
+              }
+            }
+            continue;
+          }
+
+          // roll accuracy check
+          const acc = act.move.accuracy || 100;
+          if (Math.random() * 100 > acc) continue;
+
+          const { damage } = computeDamage(act.atk, act.def, act.move, true);
+          act.def.currentHp = Math.max(0, act.def.currentHp - damage);
+        }
+      }
+
+      if (f1.currentHp > 0 && f2.currentHp <= 0) return { winner: 1, turns };
+      if (f2.currentHp > 0 && f1.currentHp <= 0) return { winner: 2, turns };
+      return { winner: 0, turns };
+    }
+
+    // runs nTrials monte carlo battles and returns win percentages, 95% confidence interval, and avg turns
+    function simulateMatchup(f1, f2, nTrials = 1000) {
+      let p1Wins = 0;
+      let p2Wins = 0;
+      let draws = 0;
+      let totalTurns = 0;
+
+      for (let i = 0; i < nTrials; i++) {
+        const res = simulateSingleBattle(f1, f2);
+        totalTurns += res.turns;
+        if (res.winner === 1) p1Wins++;
+        else if (res.winner === 2) p2Wins++;
+        else draws++;
+      }
+
+      // credit half a win on rare turn-cap draws so percentages always sum cleanly to 100%
+      const p1Rate = (p1Wins + 0.5 * draws) / nTrials;
+      const p2Rate = 1 - p1Rate;
+      const ci95 = 1.96 * Math.sqrt((p1Rate * (1 - p1Rate)) / nTrials) * 100;
+
+      return {
+        nTrials,
+        p1WinPct: p1Rate * 100,
+        p2WinPct: p2Rate * 100,
+        ci95,
+        avgTurns: totalTurns / nTrials
+      };
+    }
+
+    // updates the pre-battle win probability bar on the fighter selection screen
+    function updatePreBattleOdds(nTrials = 1000) {
+      const f1 = createFighter(selectedPlayer, battleLevel, previewMovesPlayer);
+      const f2 = createFighter(selectedEnemy, battleLevel, previewMovesEnemy);
+      const odds = simulateMatchup(f1, f2, nTrials);
+
+      document.getElementById("pre-odds-meta").textContent =
+        `(${nTrials.toLocaleString()} simulated battles, +/-${odds.ci95.toFixed(1)}% 95% CI)`;
+      document.getElementById("pre-p1-label").textContent =
+        `${selectedPlayer.name}: ${odds.p1WinPct.toFixed(1)}%`;
+      document.getElementById("pre-p2-label").textContent =
+        `${selectedEnemy.name}: ${odds.p2WinPct.toFixed(1)}%`;
+      document.getElementById("pre-turns-label").textContent =
+        `Avg ${odds.avgTurns.toFixed(1)} turns`;
+
+      document.getElementById("pre-p1-bar").style.width = `${odds.p1WinPct.toFixed(1)}%`;
+      document.getElementById("pre-p2-bar").style.width = `${odds.p2WinPct.toFixed(1)}%`;
+    }
+
+    // updates the live in-battle probability bar and appends the new data point to the svg sparkline
+    function updateLiveBattleOdds(overrideP1Pct = null) {
+      let p1Pct;
+      if (overrideP1Pct !== null) {
+        p1Pct = overrideP1Pct;
+      } else {
+        const odds = simulateMatchup(battle.player, battle.enemy, 600);
+        p1Pct = odds.p1WinPct;
+      }
+      const p2Pct = 100 - p1Pct;
+      battle.oddsHistory.push(p1Pct);
+
+      document.getElementById("live-p1-prob").textContent =
+        `${battle.player.name} Win Odds: ${p1Pct.toFixed(1)}%`;
+      document.getElementById("live-p2-prob").textContent =
+        `${battle.enemy.name} Win Odds: ${p2Pct.toFixed(1)}%`;
+      document.getElementById("live-p1-bar").style.width = `${p1Pct.toFixed(1)}%`;
+      document.getElementById("live-p2-bar").style.width = `${p2Pct.toFixed(1)}%`;
+
+      renderOddsSparkline(battle.oddsHistory);
+    }
+
+    // draws an inline svg polyline showing how player 1's win probability shifted each turn
+    function renderOddsSparkline(history) {
+      const svg = document.getElementById("odds-sparkline");
+      const w = 180;
+      const h = 38;
+      const pad = 4;
+
+      // dashed 50% even-odds reference line across the middle
+      const midY = h / 2;
+      let inner = `<line x1="0" y1="${midY}" x2="${w}" y2="${midY}" stroke="#334155" stroke-width="1" stroke-dasharray="3,3" />`;
+
+      if (history.length === 1) {
+        const y = h - pad - (history[0] / 100) * (h - pad * 2);
+        inner += `<circle cx="${w / 2}" cy="${y.toFixed(1)}" r="3.5" fill="#38bdf8" />`;
+      } else {
+        const pts = history.map((val, idx) => {
+          const x = pad + (idx / (history.length - 1)) * (w - pad * 2);
+          const y = h - pad - (val / 100) * (h - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        });
+        const lastPt = pts[pts.length - 1].split(",");
+        inner += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(" ")}" />`;
+        inner += `<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="3.2" fill="#f8fafc" stroke="#38bdf8" stroke-width="2" />`;
+      }
+
+      svg.innerHTML = inner;
+    }
+
+    // =========================================================================
+    // 9. battle screen lifecycle, animations & turn resolution
+    // =========================================================================
+
+    // initializes battle state, resets sprites/huds/odds history, and switches to the arena view
+    function startBattle() {
+      SFX.click();
+      document.getElementById("selection-screen").classList.add("hidden");
+      document.getElementById("battle-screen").classList.remove("hidden");
+      document.getElementById("battle-overlay").classList.add("hidden");
+
+      const pFighter = createFighter(selectedPlayer, battleLevel, previewMovesPlayer);
+      const eFighter = createFighter(selectedEnemy, battleLevel, previewMovesEnemy);
+
+      battle = {
+        player: pFighter,
+        enemy: eFighter,
+        turn: 1,
+        busy: false,
+        over: false,
+        oddsHistory: [],
+        stats: {
+          playerTotalDmg: 0,
+          playerMaxHit: 0
+        }
+      };
+
+      // bind sprites and restore idle animations
+      const pSprite = document.getElementById("battle-player-sprite");
+      const eSprite = document.getElementById("battle-enemy-sprite");
+      pSprite.src = battle.player.spriteUrl;
+      pSprite.onerror = () => { pSprite.src = FALLBACK_SPRITE; };
+      pSprite.className = "poke-sprite w-32 h-32 sm:w-44 sm:h-44 object-contain anim-idle-player relative z-10";
+
+      eSprite.src = battle.enemy.spriteUrl;
+      eSprite.onerror = () => { eSprite.src = FALLBACK_SPRITE; };
+      eSprite.className = "poke-sprite w-28 h-28 sm:w-40 sm:h-40 object-contain anim-idle-enemy relative z-10";
+
+      document.getElementById("battle-log").innerHTML = "";
+      addLog(`Battle started: ${battle.player.name} vs ${battle.enemy.name} (Lv.${battleLevel})`, "text-sky-300 font-bold");
+
+      updateBattleHUD();
+      renderMoveButtons();
+      updateLiveBattleOdds();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // restarts the exact same matchup at full hp
+    function rematch() {
+      startBattle();
+    }
+
+    // picks a brand new random matchup and immediately launches into battle
+    function randomNewBattle() {
+      randomizeMatchup();
+      startBattle();
+    }
+
+    // hides the battle arena and returns to the fighter selection screen
+    function exitToSelection() {
+      SFX.click();
+      document.getElementById("battle-screen").classList.add("hidden");
+      document.getElementById("selection-screen").classList.remove("hidden");
+      renderPreviews();
+      renderRosterGrid();
+      updatePreBattleOdds(1000);
+    }
+
+    // appends a styled message line to the battle log and auto-scrolls to the latest entry
+    function addLog(text, cls = "text-slate-300") {
+      const log = document.getElementById("battle-log");
+      const entry = document.createElement("div");
+      entry.className = `px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800/70 ${cls}`;
+      entry.textContent = text;
+      log.appendChild(entry);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // renders small +/- badges for any non-zero stat stages (e.g. atk +2)
+    function renderStageBadges(stages) {
+      const labels = { atk: "ATK", def: "DEF", spa: "SPA", spd: "SPD", spe: "SPE" };
+      return Object.entries(stages)
+        .filter(([, v]) => v !== 0)
+        .map(([k, v]) => {
+          const pos = v > 0;
+          const cls = pos
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+            : "bg-rose-500/20 text-rose-300 border-rose-500/40";
+          return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cls}">${labels[k]} ${pos ? "+" : ""}${v}</span>`;
+        }).join("");
+    }
+
+    // updates a fighter's hp bar width, color threshold (green > 50%, amber > 20%, red <= 20%), and text
+    function updateHpBar(barId, textId, fighter) {
+      const pct = Math.max(0, Math.min(100, (fighter.currentHp / fighter.maxHp) * 100));
+      const bar = document.getElementById(barId);
+      bar.style.width = `${pct}%`;
+      bar.classList.remove("bg-emerald-500", "bg-amber-400", "bg-rose-500");
+      if (pct > 50) bar.classList.add("bg-emerald-500");
+      else if (pct > 20) bar.classList.add("bg-amber-400");
+      else bar.classList.add("bg-rose-500");
+      document.getElementById(textId).textContent = `${fighter.currentHp} / ${fighter.maxHp}`;
+    }
+
+    // refreshes turn badge, names, types, stat stage pills, and hp bars for both fighters
+    function updateBattleHUD() {
+      const { player, enemy } = battle;
+
+      document.getElementById("turn-indicator").textContent = `Turn ${battle.turn}`;
+
+      document.getElementById("hud-player-name").textContent = player.name;
+      document.getElementById("hud-player-lv").textContent = `Lv.${player.level}`;
+      document.getElementById("hud-player-types").innerHTML = typeBadgeHTML(player.type1, true) + typeBadgeHTML(player.type2, true);
+      document.getElementById("hud-player-stages").innerHTML = renderStageBadges(player.stages);
+      updateHpBar("hud-player-hp-bar", "hud-player-hp-text", player);
+
+      document.getElementById("hud-enemy-name").textContent = enemy.name;
+      document.getElementById("hud-enemy-lv").textContent = `Lv.${enemy.level}`;
+      document.getElementById("hud-enemy-types").innerHTML = typeBadgeHTML(enemy.type1, true) + typeBadgeHTML(enemy.type2, true);
+      document.getElementById("hud-enemy-stages").innerHTML = renderStageBadges(enemy.stages);
+      updateHpBar("hud-enemy-hp-bar", "hud-enemy-hp-text", enemy);
+    }
+
+    // builds the type effectiveness badge displayed on each of the player's 4 move buttons
+    function getEffectivenessTag(move, defender) {
+      if (move.category === "Status") {
+        return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">SUPPORT</span>`;
+      }
+      const mult = getTypeMultiplier(move.type, defender.type1, defender.type2);
+      if (mult === 0) return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">0x IMMUNE</span>`;
+      if (mult >= 4) return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">4x SUPER</span>`;
+      if (mult >= 2) return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950">2x SUPER</span>`;
+      if (mult <= 0.25) return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-300">0.25x RESIST</span>`;
+      if (mult < 1) return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300">0.5x RESIST</span>`;
+      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-400">1x</span>`;
+    }
+
+    // returns a colored uppercase category tag (phy, spc, or sta)
+    function categoryTag(cat) {
+      if (cat === "Physical") return `<span title="Physical" class="text-rose-400 font-bold">PHY</span>`;
+      if (cat === "Special") return `<span title="Special" class="text-sky-400 font-bold">SPC</span>`;
+      return `<span title="Status" class="text-emerald-400 font-bold">STA</span>`;
+    }
+
+    // renders the player's 4 interactive move buttons with type color border, effectiveness, accuracy, and pp
+    function renderMoveButtons() {
+      const grid = document.getElementById("moves-grid");
+      const { player, enemy, busy, over } = battle;
+      const disabled = busy || over;
+
+      document.getElementById("action-status").textContent = over
+        ? "Battle finished"
+        : (busy ? "Executing turn..." : "Your turn");
+
+      grid.innerHTML = player.moves.map((m, idx) => {
+        const typeColor = TYPE_COLORS[m.type] || "#64748b";
+        const noPp = m.pp <= 0;
+        const acc = m.accuracy || 100;
+        return `
+          <button
+            onclick="handlePlayerMove(${idx})"
+            ${disabled || noPp ? "disabled" : ""}
+            class="text-left rounded-xl p-3 bg-slate-950/85 hover:bg-slate-800/90 border border-slate-700/80 hover:border-slate-500 disabled:opacity-50 disabled:cursor-not-allowed transition active:scale-[0.98] cursor-pointer relative overflow-hidden"
+            style="border-left: 4px solid ${typeColor}"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm text-white truncate">${m.name}</span>
+              ${getEffectivenessTag(m, enemy)}
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-2 text-[11px] text-slate-300">
+              <div class="flex items-center gap-1.5">
+                ${typeBadgeHTML(m.type, true)}
+                ${categoryTag(m.category)}
+              </div>
+              <div class="font-mono font-bold text-slate-400">
+                ${m.power > 0 ? `PWR ${m.power} | ` : ""}${acc}% ACC | ${m.pp}/${m.maxPp} PP
+              </div>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // spawns a temporary floating damage/heal text pop-up above either fighter sprite
+    function spawnFloater(side, text, colorClass = "text-white") {
+      const anchor = document.getElementById(side === "player" ? "player-float-anchor" : "enemy-float-anchor");
+      const el = document.createElement("div");
+      el.className = `damage-floater font-arcade font-black text-lg sm:text-2xl ${colorClass}`;
+      el.textContent = text;
+      anchor.appendChild(el);
+      setTimeout(() => el.remove(), 1150);
+    }
+
+    // promise-based timer used to pace battle animations sequentially
+    function wait(ms) {
+      return new Promise(res => setTimeout(res, ms));
+    }
+
+    // executes one fighter's move, animating lunge/hit/faint, updating hp, and logging events
+    async function executeMove(attackerSide, move) {
+      const isPlayer = attackerSide === "player";
+      const attacker = isPlayer ? battle.player : battle.enemy;
+      const defender = isPlayer ? battle.enemy : battle.player;
+      const atkSprite = document.getElementById(isPlayer ? "battle-player-sprite" : "battle-enemy-sprite");
+      const defSprite = document.getElementById(isPlayer ? "battle-enemy-sprite" : "battle-player-sprite");
+      const defSide = isPlayer ? "enemy" : "player";
+      const actorTag = isPlayer ? "[YOU]" : "[CPU]";
+
+      move.pp = Math.max(0, move.pp - 1);
+      addLog(`${actorTag} ${attacker.name} used ${move.name}.`, isPlayer ? "text-sky-200" : "text-rose-200");
+
+      // handle non-damaging support moves (recover / stat boosts)
+      if (move.category === "Status" && move.effect) {
+        if (move.effect.kind === "heal") {
+          const healAmt = Math.max(1, Math.floor(attacker.maxHp * move.effect.ratio));
+          attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + healAmt);
+          SFX.heal();
+          spawnFloater(attackerSide, `+${healAmt} HP`, "text-emerald-400");
+          addLog(`[HEAL] ${attacker.name} restored ${healAmt} HP.`, "text-emerald-300");
+        } else if (move.effect.kind === "boost") {
+          SFX.boost();
+          const parts = [];
+          for (const [k, delta] of Object.entries(move.effect.stats)) {
+            attacker.stages[k] = Math.max(-6, Math.min(6, attacker.stages[k] + delta));
+            parts.push(`${k.toUpperCase()} +${delta}`);
+          }
+          spawnFloater(attackerSide, parts.join(" "), "text-amber-300");
+          addLog(`[BOOST] ${attacker.name}'s ${parts.join(" & ")} rose.`, "text-amber-300");
+        }
+        updateBattleHUD();
+        await wait(600);
+        return;
+      }
+
+      // trigger forward attack lunge animation
+      atkSprite.classList.remove(isPlayer ? "anim-idle-player" : "anim-idle-enemy");
+      atkSprite.classList.add(isPlayer ? "anim-lunge-player" : "anim-lunge-enemy");
+      await wait(240);
+
+      // roll move accuracy check
+      const acc = move.accuracy || 100;
+      if (Math.random() * 100 > acc) {
+        SFX.hitResist();
+        spawnFloater(defSide, "MISS", "text-slate-300");
+        addLog(`[MISS] ${attacker.name}'s attack missed.`, "text-slate-400");
+        await wait(380);
+        atkSprite.classList.remove(isPlayer ? "anim-lunge-player" : "anim-lunge-enemy");
+        atkSprite.classList.add(isPlayer ? "anim-idle-player" : "anim-idle-enemy");
+        return;
+      }
+
+      const { damage, typeMult, isCrit } = computeDamage(attacker, defender, move, true);
+
+      if (typeMult === 0) {
+        SFX.hitResist();
+        spawnFloater(defSide, "IMMUNE", "text-slate-300");
+        addLog(`[IMMUNE] It does not affect ${defender.name}.`, "text-slate-400");
+      } else {
+        defender.currentHp = Math.max(0, defender.currentHp - damage);
+        if (isPlayer) {
+          battle.stats.playerTotalDmg += damage;
+          if (damage > battle.stats.playerMaxHit) battle.stats.playerMaxHit = damage;
+        }
+
+        // play effectiveness-appropriate sound effect and shake defender sprite
+        if (typeMult >= 2) SFX.hitSuper();
+        else if (typeMult < 1) SFX.hitResist();
+        else SFX.hitNormal();
+
+        defSprite.classList.remove(isPlayer ? "anim-idle-enemy" : "anim-idle-player");
+        defSprite.classList.add(isPlayer ? "anim-hit-enemy" : "anim-hit-player");
+
+        const floatColor = typeMult >= 2 ? "text-amber-300" : (typeMult < 1 ? "text-slate-300" : "text-white");
+        const critSuffix = isCrit ? " CRIT" : "";
+        spawnFloater(defSide, `-${damage}${critSuffix}`, floatColor);
+
+        if (isCrit) addLog(`[CRIT] Critical hit on ${defender.name}.`, "text-amber-300 font-bold");
+        if (typeMult >= 2) addLog(`[SUPER EFFECTIVE] ${typeMult}x damage.`, "text-emerald-300 font-bold");
+        else if (typeMult < 1) addLog(`[RESISTED] ${typeMult}x damage.`, "text-slate-400");
+      }
+
+      updateBattleHUD();
+      await wait(420);
+
+      // restore idle animations for surviving fighters or trigger faint animation
+      atkSprite.classList.remove(isPlayer ? "anim-lunge-player" : "anim-lunge-enemy");
+      atkSprite.classList.add(isPlayer ? "anim-idle-player" : "anim-idle-enemy");
+
+      defSprite.classList.remove(isPlayer ? "anim-hit-enemy" : "anim-hit-player");
+      if (defender.currentHp > 0) {
+        defSprite.classList.add(isPlayer ? "anim-idle-enemy" : "anim-idle-player");
+      } else {
+        SFX.faint();
+        defSprite.classList.add(isPlayer ? "anim-faint-enemy" : "anim-faint-player");
+        addLog(`[KO] ${defender.name} fainted.`, "text-rose-400 font-bold");
+        await wait(650);
+      }
+    }
+
+    // handles clicking one of the player's 4 move buttons and resolves both turns in speed/priority order
+    async function handlePlayerMove(moveIndex) {
+      if (!battle || battle.busy || battle.over) return;
+      battle.busy = true;
+      renderMoveButtons();
+
+      const playerMove = battle.player.moves[moveIndex];
+      const aiMove = chooseAIMove(battle.enemy, battle.player, battle.turn);
+
+      // determine turn order: higher priority goes first, then higher effective speed, then 50/50 tie-break
+      let playerFirst = true;
+      if (playerMove.priority !== aiMove.priority) {
+        playerFirst = playerMove.priority > aiMove.priority;
+      } else {
+        const pSpe = getEffectiveStat(battle.player, "spe");
+        const eSpe = getEffectiveStat(battle.enemy, "spe");
+        if (pSpe !== eSpe) playerFirst = pSpe > eSpe;
+        else playerFirst = Math.random() < 0.5;
+      }
+
+      const order = playerFirst
+        ? [{ side: "player", move: playerMove }, { side: "enemy", move: aiMove }]
+        : [{ side: "enemy", move: aiMove }, { side: "player", move: playerMove }];
+
+      for (const action of order) {
+        if (battle.player.currentHp <= 0 || battle.enemy.currentHp <= 0) break;
+        await executeMove(action.side, action.move);
+      }
+
+      if (battle.player.currentHp <= 0 || battle.enemy.currentHp <= 0) {
+        const playerWon = battle.enemy.currentHp <= 0;
+        updateLiveBattleOdds(playerWon ? 100 : 0);
+        finishBattle();
+      } else {
+        battle.turn += 1;
+        battle.busy = false;
+        updateBattleHUD();
+        renderMoveButtons();
+        updateLiveBattleOdds();
+      }
+    }
+
+    // displays the post-battle summary modal with starting-odds context and match stats
+    function finishBattle() {
+      battle.over = true;
+      battle.busy = false;
+      renderMoveButtons();
+
+      const playerWon = battle.enemy.currentHp <= 0;
+      if (playerWon) SFX.victory();
+
+      const startP1Odds = battle.oddsHistory[0] ?? 50;
+      const startP2Odds = 100 - startP1Odds;
+      const winnerStartOdds = playerWon ? startP1Odds : startP2Odds;
+      const upsetNote = winnerStartOdds < 35
+        ? `Upset win: ${playerWon ? battle.player.name : battle.enemy.name} started with only ${winnerStartOdds.toFixed(1)}% win odds.`
+        : `Pre-battle win odds were ${startP1Odds.toFixed(1)}% (${battle.player.name}) vs ${startP2Odds.toFixed(1)}% (${battle.enemy.name}).`;
+
+      const badge = document.getElementById("overlay-badge");
+      badge.textContent = playerWon ? "VICTORY" : "DEFEAT";
+      badge.className = playerWon
+        ? "inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+        : "inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-rose-500/20 text-rose-300 border border-rose-500/40";
+
+      document.getElementById("overlay-title").textContent = playerWon
+        ? `${battle.player.name} Wins`
+        : `${battle.enemy.name} Wins`;
+
+      document.getElementById("overlay-odds-note").textContent = upsetNote;
+      document.getElementById("overlay-player-img").src = battle.player.spriteUrl;
+      document.getElementById("overlay-player-name").textContent = battle.player.name;
+      document.getElementById("overlay-enemy-img").src = battle.enemy.spriteUrl;
+      document.getElementById("overlay-enemy-name").textContent = battle.enemy.name;
+
+      document.getElementById("stat-turns").textContent = battle.turn;
+      document.getElementById("stat-total-dmg").textContent = battle.stats.playerTotalDmg;
+      document.getElementById("stat-max-hit").textContent = battle.stats.playerMaxHit;
+
+      document.getElementById("battle-overlay").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 10. page load initialization
+    // =========================================================================
+
+    window.onload = function () {
+      updateDataBadges();
+      populateFilterDropdowns();
+      renderPreviews();
+      renderRosterGrid();
+      updatePreBattleOdds(1000);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+/* custom css variables defining the core dark slate theme palette */
+:root {
+  --bg-deep: #0b1120;
+  --bg-card: #131c31;
+  --bg-card-hover: #1a2642;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+}
+
+/* enforces border-box sizing so padding and borders never expand element width unexpectedly */
+* {
+  box-sizing: border-box;
+}
+
+/* base page styling: dark background, light text, full viewport height, no horizontal overflow */
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-deep);
+  color: #f1f5f9;
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* utility class for arcade-style headers, numbers, and titles */
+.font-arcade {
+  font-family: 'Chakra Petch', 'Inter', sans-serif;
+}
+
+/* keeps low-res pixel sprites sharp instead of blurry when scaled up */
+.poke-sprite {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* layered radial + linear gradients creating the illuminated battle stadium backdrop */
+.stadium-bg {
+  background:
+    radial-gradient(ellipse at 72% 28%, rgba(56, 189, 248, 0.18) 0%, transparent 52%),
+    radial-gradient(ellipse at 25% 78%, rgba(99, 102, 241, 0.2) 0%, transparent 55%),
+    linear-gradient(180deg, #0f172a 0%, #172554 45%, #0f172a 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+/* subtle 32px tactical grid overlay inside the battle arena */
+.stadium-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+}
+
+/* oval ground pedestals beneath the player and opponent sprites */
+.battle-platform {
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(148, 163, 184, 0.32) 0%, rgba(51, 65, 85, 0.45) 55%, rgba(15, 23, 42, 0.1) 100%);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45), inset 0 2px 8px rgba(255, 255, 255, 0.12);
+}
+
+/* gentle vertical floating loop for opponent sprite */
+@keyframes idleBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+/* gentle vertical floating loop for player sprite (scalex(-1) flips front sprite to face right) */
+@keyframes idleBobFlip {
+  0%, 100% { transform: scaleX(-1) translateY(0px); }
+  50% { transform: scaleX(-1) translateY(-6px); }
+}
+
+.anim-idle-player {
+  animation: idleBobFlip 2.2s ease-in-out infinite;
+}
+
+.anim-idle-enemy {
+  animation: idleBob 2.4s ease-in-out infinite;
+}
+
+/* forward dash animation when player launches an attack */
+@keyframes lungePlayer {
+  0% { transform: scaleX(-1) translate(0, 0); }
+  40% { transform: scaleX(-1) translate(-34px, -22px) scale(1.08); }
+  100% { transform: scaleX(-1) translate(0, 0); }
+}
+
+/* forward dash animation when cpu opponent launches an attack */
+@keyframes lungeEnemy {
+  0% { transform: translate(0, 0); }
+  40% { transform: translate(-34px, 22px) scale(1.08); }
+  100% { transform: translate(0, 0); }
+}
+
+.anim-lunge-player {
+  animation: lungePlayer 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-lunge-enemy {
+  animation: lungeEnemy 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* horizontal shake + white flash when opponent takes damage */
+@keyframes hitShake {
+  0%, 100% { transform: translateX(0); filter: brightness(1); }
+  15% { transform: translateX(-8px); filter: brightness(2.4) saturate(0.2); }
+  30% { transform: translateX(8px); filter: brightness(1); }
+  45% { transform: translateX(-6px); filter: brightness(2.2) saturate(0.2); }
+  60% { transform: translateX(6px); filter: brightness(1); }
+  75% { transform: translateX(-3px); }
+}
+
+/* horizontal shake + white flash when player takes damage (keeps sprite flipped) */
+@keyframes hitShakeFlip {
+  0%, 100% { transform: scaleX(-1) translateX(0); filter: brightness(1); }
+  15% { transform: scaleX(-1) translateX(-8px); filter: brightness(2.4) saturate(0.2); }
+  30% { transform: scaleX(-1) translateX(8px); filter: brightness(1); }
+  45% { transform: scaleX(-1) translateX(-6px); filter: brightness(2.2) saturate(0.2); }
+  60% { transform: scaleX(-1) translateX(6px); filter: brightness(1); }
+  75% { transform: scaleX(-1) translateX(-3px); }
+}
+
+.anim-hit-enemy {
+  animation: hitShake 0.45s ease-in-out forwards;
+}
+
+.anim-hit-player {
+  animation: hitShakeFlip 0.45s ease-in-out forwards;
+}
+
+/* downward sink and fade-out when opponent faints */
+@keyframes faintDrop {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(55px) scale(0.85); opacity: 0; }
+}
+
+/* downward sink and fade-out when player faints */
+@keyframes faintDropFlip {
+  0% { transform: scaleX(-1) translateY(0) scale(1); opacity: 1; }
+  100% { transform: scaleX(-1) translateY(55px) scale(0.85); opacity: 0; }
+}
+
+.anim-faint-enemy {
+  animation: faintDrop 0.65s ease-in forwards;
+}
+
+.anim-faint-player {
+  animation: faintDropFlip 0.65s ease-in forwards;
+}
+
+/* upward pop-and-fade animation for floating damage/heal/status text */
+@keyframes floatDamage {
+  0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+  18% { transform: translate(-50%, -14px) scale(1.12); opacity: 1; }
+  75% { transform: translate(-50%, -36px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -52px) scale(0.95); opacity: 0; }
+}
+
+.damage-floater {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  pointer-events: none;
+  z-index: 30;
+  animation: floatDamage 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* pulsing highlight border indicating which fighter slot is currently active for selection */
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+}
+
+.active-slot-ring {
+  animation: pulseGlow 2s infinite;
+}
+
+/* custom dark scrollbar styling for battle log and scrollable containers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.5);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.75);
+}
+
+/* smooth animated width and color transitions on health bars */
+.hp-fill {
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease;
+}

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<!-- declares html5 document type so browsers render in modern standards mode -->
+<html lang="en">
+<head>
+  <!-- sets utf-8 character encoding for proper text rendering -->
+  <meta charset="UTF-8" />
+  <!-- configures responsive scaling on mobile and desktop viewports -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- browser tab title -->
+  <title>POKEMON 1v1 ARENA</title>
+
+  <!-- loads tailwind css utility classes from cdn -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- preconnects to google fonts servers to speed up font downloads -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- loads inter (ui body font) and chakra petch (arcade display font) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- external stylesheet containing arena backdrops, sprite animations, and custom scrollbars -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- sticky top header bar with branding, dataset pills, level toggle, and audio toggle -->
+  <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- left side: inline svg pokeball icon, game title, and built-in dataset pills -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-red-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-900/40 shrink-0">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h6m6 0h6" />
+            <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-arcade text-lg sm:text-xl font-bold tracking-wider text-white leading-none">
+            POKEMON <span class="text-sky-400">1v1</span> ARENA
+          </h1>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <span id="roster-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              1,290 Pokemon
+            </span>
+            <span id="moves-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+              498 Moves
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- right side: battle level selector and web audio sfx toggle -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- switches battle stat scaling between level 50 and level 100 -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800" title="Battle Level">
+          <button id="btn-lv50" onclick="setBattleLevel(50)" class="px-2.5 py-1 text-xs font-bold rounded-lg transition bg-sky-500 text-slate-950 shadow cursor-pointer">
+            Lv. 50
+          </button>
+          <button id="btn-lv100" onclick="setBattleLevel(100)" class="px-2.5 py-1 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white cursor-pointer">
+            Lv. 100
+          </button>
+        </div>
+
+        <!-- toggles procedural web audio sound effects on or off -->
+        <button id="btn-sound" onclick="toggleSound()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer" title="Toggle Retro SFX">
+          <span id="sound-icon" class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ON</span>
+          <span class="hidden sm:inline" id="sound-label">SFX</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== view 1: fighter selection, move customizer & pre-battle odds ==================== -->
+  <main id="selection-screen" class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- dual fighter preview panel + 1,000-trial monte carlo win probability bar -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-11 gap-4 items-stretch">
+
+        <!-- player 1 slot: clicking sets selectingTarget = 'player' -->
+        <div id="slot-player" onclick="setSelectingTarget('player')" class="lg:col-span-4 rounded-2xl bg-slate-950/70 border-2 border-sky-400 p-4 cursor-pointer transition relative overflow-hidden active-slot-ring">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              Player 1 (You)
+            </span>
+            <span id="tag-selecting-player" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
+              Selecting
+            </span>
+          </div>
+          <!-- populated dynamically by renderPreviewCard() with sprite, stats, and 4 move dropdowns -->
+          <div id="preview-player"></div>
+        </div>
+
+        <!-- center vs badge, start battle trigger, random matchup button, and move reroll -->
+        <div class="lg:col-span-3 flex flex-col items-center justify-center gap-2.5 py-2">
+          <div class="font-arcade text-3xl sm:text-4xl font-black italic tracking-widest bg-gradient-to-r from-sky-400 via-white to-rose-400 bg-clip-text text-transparent select-none">
+            VS
+          </div>
+          <button onclick="startBattle()" class="w-full max-w-xs py-3 px-5 rounded-xl font-arcade text-base font-bold tracking-wide uppercase bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-900/40 active:scale-[0.98] transition cursor-pointer">
+            Start Battle
+          </button>
+          <button onclick="randomizeMatchup()" class="w-full max-w-xs py-2 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-[0.98] transition cursor-pointer">
+            Random Matchup
+          </button>
+          <button onclick="rerollBothMovesets()" class="w-full max-w-xs py-2 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-950 hover:bg-slate-800 text-amber-300 border border-amber-500/30 active:scale-[0.98] transition cursor-pointer">
+            Reroll Movesets
+          </button>
+        </div>
+
+        <!-- cpu opponent slot: clicking sets selectingTarget = 'enemy' -->
+        <div id="slot-enemy" onclick="setSelectingTarget('enemy')" class="lg:col-span-4 rounded-2xl bg-slate-950/70 border-2 border-slate-800 hover:border-rose-500/60 p-4 cursor-pointer transition relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+              CPU Opponent
+            </span>
+            <span id="tag-selecting-enemy" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              Selecting
+            </span>
+          </div>
+          <!-- populated dynamically by renderPreviewCard() -->
+          <div id="preview-enemy"></div>
+        </div>
+
+      </div>
+
+      <!-- pre-battle 1,000-trial monte carlo win probability panel -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
+              Pre-Battle Win Probability
+            </span>
+            <span id="pre-odds-meta" class="text-[11px] font-mono text-slate-400">
+              (1,000 simulated battles)
+            </span>
+          </div>
+          <button onclick="updatePreBattleOdds(1000)" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 transition cursor-pointer">
+            Re-run 1,000 Sims
+          </button>
+        </div>
+
+        <!-- numeric percentage labels above the split bar -->
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+          <span id="pre-p1-label" class="text-sky-400">Charizard: 50.0%</span>
+          <span id="pre-turns-label" class="text-[11px] font-mono text-slate-400">Avg 0.0 turns</span>
+          <span id="pre-p2-label" class="text-rose-400">Garchomp: 50.0%</span>
+        </div>
+
+        <!-- dual-colored probability bar: sky blue (player 1) vs rose red (cpu) -->
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden flex border border-slate-700">
+          <div id="pre-p1-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 50%"></div>
+          <div id="pre-p2-bar" class="h-full bg-rose-500 transition-all duration-300" style="width: 50%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- search and filter controls for narrowing down the 1,290-pokemon roster -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <!-- text search input -->
+      <div class="relative flex-1 min-w-[200px]">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+        <input id="filter-search" type="text" placeholder="Search Pokemon by name..." oninput="renderRosterGrid()" class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+      </div>
+
+      <!-- elemental type dropdown -->
+      <select id="filter-type" onchange="renderRosterGrid()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-slate-200 cursor-pointer">
+        <option value="">All Types</option>
+      </select>
+
+      <!-- generation dropdown -->
+      <select id="filter-gen" onchange="renderRosterGrid()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-sm text-slate-200 cursor-pointer">
+        <option value="">All Generations</option>
+      </select>
+
+      <!-- toggle for legendary and mythical pokemon -->
+      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-200 cursor-pointer select-none">
+        <input id="filter-legendary" type="checkbox" checked onchange="renderRosterGrid()" class="w-4 h-4 rounded accent-sky-500 cursor-pointer" />
+        <span>Include Legendaries</span>
+      </label>
+
+      <!-- displays how many pokemon match the active filters -->
+      <div id="filter-count" class="text-xs font-semibold text-slate-400 ml-auto">
+        Showing 1,290 Pokemon
+      </div>
+    </section>
+
+    <!-- responsive grid of selectable pokemon cards -->
+    <section>
+      <div id="roster-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- ==================== view 2: active 1v1 battle arena screen ==================== -->
+  <main id="battle-screen" class="hidden max-w-6xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- top control strip: return to roster, current turn counter, restart match -->
+    <div class="flex items-center justify-between gap-2">
+      <button onclick="exitToSelection()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 transition cursor-pointer">
+        &lt;- Back to Roster
+      </button>
+      <div id="turn-indicator" class="font-arcade text-sm font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-sky-300">
+        Turn 1
+      </div>
+      <button onclick="rematch()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 transition cursor-pointer">
+        Restart
+      </button>
+    </div>
+
+    <!-- live in-battle 1,000-trial win probability tracker + turn-by-turn sparkline -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <!-- left 8 columns: live win percentage readout & split progress bar -->
+        <div class="md:col-span-8">
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span id="live-p1-prob" class="text-sky-400">Player Win Odds: 50.0%</span>
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Live Monte Carlo Odds (1,000 Sims)</span>
+            <span id="live-p2-prob" class="text-rose-400">CPU Win Odds: 50.0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden flex border border-slate-700">
+            <div id="live-p1-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 50%"></div>
+            <div id="live-p2-bar" class="h-full bg-rose-500 transition-all duration-300" style="width: 50%"></div>
+          </div>
+        </div>
+        <!-- right 4 columns: inline svg sparkline graphing win probability over turns -->
+        <div class="md:col-span-4 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Odds Trend</span>
+          <svg id="odds-sparkline" viewBox="0 0 180 38" class="w-full h-9 overflow-visible"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- main stadium canvas with opponent (top-right) and player (bottom-left) -->
+    <section class="stadium-bg rounded-3xl border border-slate-700/70 shadow-2xl p-4 sm:p-6 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between relative">
+      <div class="stadium-grid"></div>
+
+      <!-- top row: opponent hud card on left, opponent sprite on right -->
+      <div class="relative z-10 grid grid-cols-12 items-start gap-2">
+        <div class="col-span-7 sm:col-span-5 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3 sm:p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="hud-enemy-name" class="font-arcade font-bold text-sm sm:text-base text-white truncate">Mewtwo</h2>
+            <span id="hud-enemy-lv" class="text-xs font-bold text-slate-400 shrink-0">Lv.50</span>
+          </div>
+          <!-- displays elemental type badges plus active status condition badge (brn / par / psn) -->
+          <div id="hud-enemy-types" class="flex flex-wrap items-center gap-1 mt-1"></div>
+          <div class="mt-2.5">
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-enemy-hp-bar" class="hp-fill h-full bg-emerald-500 rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div id="hud-enemy-stages" class="flex flex-wrap gap-1"></div>
+              <span id="hud-enemy-hp-text" class="text-xs font-mono font-bold text-slate-300 ml-auto">181 / 181</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- opponent sprite + floating damage anchor + platform -->
+        <div class="col-span-5 sm:col-span-7 flex flex-col items-center justify-center relative pt-2 sm:pt-4">
+          <div id="enemy-float-anchor" class="relative flex items-center justify-center">
+            <img id="battle-enemy-sprite" src="" alt="Opponent" class="poke-sprite w-28 h-28 sm:w-40 sm:h-40 object-contain anim-idle-enemy relative z-10" />
+          </div>
+          <div class="battle-platform w-36 sm:w-52 h-8 sm:h-10 -mt-6 sm:-mt-8"></div>
+        </div>
+      </div>
+
+      <!-- bottom row: player sprite on left, player hud card on right -->
+      <div class="relative z-10 grid grid-cols-12 items-end gap-2 mt-4">
+        <div class="col-span-5 sm:col-span-7 flex flex-col items-center justify-center relative">
+          <div id="player-float-anchor" class="relative flex items-center justify-center">
+            <img id="battle-player-sprite" src="" alt="Player" class="poke-sprite w-32 h-32 sm:w-44 sm:h-44 object-contain anim-idle-player relative z-10" />
+          </div>
+          <div class="battle-platform w-40 sm:w-56 h-9 sm:h-11 -mt-7 sm:-mt-9"></div>
+        </div>
+
+        <div class="col-span-7 sm:col-span-5 bg-slate-950/85 backdrop-blur-md border border-sky-500/40 rounded-2xl p-3 sm:p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="hud-player-name" class="font-arcade font-bold text-sm sm:text-base text-white truncate">Charizard</h2>
+            <span id="hud-player-lv" class="text-xs font-bold text-sky-400 shrink-0">Lv.50</span>
+          </div>
+          <!-- displays elemental type badges plus active status condition badge (brn / par / psn) -->
+          <div id="hud-player-types" class="flex flex-wrap items-center gap-1 mt-1"></div>
+          <div class="mt-2.5">
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div id="hud-player-hp-bar" class="hp-fill h-full bg-emerald-500 rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div id="hud-player-stages" class="flex flex-wrap gap-1"></div>
+              <span id="hud-player-hp-text" class="text-xs font-mono font-bold text-slate-300 ml-auto">153 / 153</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- post-battle modal overlay shown when either fighter reaches 0 hp -->
+      <div id="battle-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md rounded-3xl flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl space-y-4">
+          <div id="overlay-badge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest">
+            VICTORY
+          </div>
+          <h3 id="overlay-title" class="font-arcade text-2xl sm:text-3xl font-black text-white">
+            Charizard Wins
+          </h3>
+          <p id="overlay-odds-note" class="text-xs font-semibold text-slate-300"></p>
+          <div class="flex items-center justify-center gap-6 py-1">
+            <div class="flex flex-col items-center">
+              <img id="overlay-player-img" src="" class="poke-sprite w-20 h-20 object-contain" />
+              <span id="overlay-player-name" class="text-xs font-bold text-sky-300 mt-1"></span>
+            </div>
+            <span class="font-arcade text-lg font-bold text-slate-500">VS</span>
+            <div class="flex flex-col items-center">
+              <img id="overlay-enemy-img" src="" class="poke-sprite w-20 h-20 object-contain" />
+              <span id="overlay-enemy-name" class="text-xs font-bold text-rose-300 mt-1"></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Turns</div>
+              <div id="stat-turns" class="font-arcade text-lg font-bold text-white">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Your Damage</div>
+              <div id="stat-total-dmg" class="font-arcade text-lg font-bold text-sky-400">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Max Hit</div>
+              <div id="stat-max-hit" class="font-arcade text-lg font-bold text-amber-400">0</div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button onclick="rematch()" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+              Rematch
+            </button>
+            <button onclick="randomNewBattle()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition cursor-pointer">
+              Random Match
+            </button>
+            <button onclick="exitToSelection()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition cursor-pointer">
+              Roster
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- bottom control panel: 4 move buttons on left, scrollable battle event feed on right -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Choose Your Move</span>
+          <span id="action-status" class="text-xs font-semibold text-sky-400">Your turn</span>
+        </div>
+        <div id="moves-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Battle Log</span>
+          <span class="text-[11px] text-slate-500">Live Feed</span>
+        </div>
+        <div id="battle-log" class="flex-1 h-44 lg:h-48 overflow-y-auto space-y-1.5 pr-1 text-xs sm:text-sm font-medium"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- modular javascript files loaded in dependency order -->
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
